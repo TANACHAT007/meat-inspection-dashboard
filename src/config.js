@@ -1,7 +1,11 @@
 // Firebase web config (public by design — access is controlled by the database rules: everyone may read,
 // only the station's host program (service account) may write). Leave apiKey empty to run on built-in SAMPLE data.
 // TODO(owner): create your own Firebase project, then fill these in. Never reuse another project's keys.
-export const firebaseConfig = { apiKey: '', authDomain: '', databaseURL: '', projectId: '', appId: '' }
+// Shares the SmartTherapyPillow Firebase project (owner's choice, 2026-12-13): only the paths machine/ lots/ items/ belong to this station; rules there are read-only.
+export const firebaseConfig = {
+  apiKey: 'AIzaSyASzk6lmzjcWhfmkFMAnjvz6TLoaEw36PY', authDomain: 'smarttherapypillow.firebaseapp.com',
+  databaseURL: 'https://smarttherapypillow-default-rtdb.asia-southeast1.firebasedatabase.app', projectId: 'smarttherapypillow', appId: '1:471431841431:web:c2fbe719b9c0261bf18bd2',
+}
 
 export const MACHINE = {
   name: { th: 'สถานีตรวจคุณภาพเนื้อวัวบนสายพาน', en: 'Beef quality inspection station on a conveyor' },
