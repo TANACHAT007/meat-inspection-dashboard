@@ -76,7 +76,8 @@ export class WifiLink {
     if (!this.base) throw new Error('no-host')
     if (!validKey(this.key)) throw new Error('bad-key')
     let r
-    try { r = await this._get(this.base + '/hello', 15000) }   // long: Chrome may ask “allow access to devices on your local network” first catch (e) { throw new Error(e.name === 'AbortError' ? 'timeout' : 'blocked') }   // TypeError = unreachable OR blocked as mixed content
+    // 15 s: Chrome may first ask “allow access to devices on your local network”
+    try { r = await this._get(this.base + '/hello', 15000) } catch (e) { throw new Error(e.name === 'AbortError' ? 'timeout' : 'blocked') }   // TypeError = unreachable OR blocked as mixed content
     if (!r.ok) throw new Error('timeout')
     const t = await this._get(pollUrl(this.base, this.key, 0)); if (t.status === 401) throw new Error('bad-key')
     this.open = true; this._poll()
