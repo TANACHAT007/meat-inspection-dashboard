@@ -9,6 +9,7 @@ import Validate from './pages/Validate'
 import Machine from './pages/Machine'
 import Simulate from './pages/Simulate'
 import Train from './pages/Train'
+import Control from './pages/Control'
 
 const Viewer3D = lazy(() => import('./pages/Viewer3D'))   // three.js is loaded only when this page is opened
 const Page = ({ children }) => (<motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>{children}</motion.div>)
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="/validate" element={<Page><Validate /></Page>} />
           <Route path="/simulate" element={<Page><Simulate /></Page>} />
           <Route path="/train" element={<Page><Train /></Page>} />
+          <Route path="/control" element={<Page><Control /></Page>} />
           <Route path="/machine" element={<Page><Machine /></Page>} />
           <Route path="/3d" element={<Page><Suspense fallback={<div className="muted py-20 text-center">…</div>}><Viewer3D /></Suspense></Page>} />
           <Route path="*" element={<Navigate to="/" replace />} />
