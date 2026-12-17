@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../contexts/I18nContext'
 import { zipStore } from '../services/zip'
 import { frameStats, liveHint, measureLight } from '../services/light'
-import { SerialLink, WifiLink, mixedContentRisk, parseLine, validKey, wifiBase } from '../services/link'
+import { SerialLink, SimLink, WifiLink, mixedContentRisk, parseLine, validKey, wifiBase } from '../services/link'
 
 const TXT = {
   th: {
@@ -18,6 +18,8 @@ const TXT = {
     motor: 'สายพาน', fwd: 'เดินหน้า', back: 'ถอย', mm: 'มม.', stop: 'หยุด', run: 'RUN (ป้อนอัตโนมัติ)', cal: 'สอบเทียบระยะ: สั่งเดิน 100 มม. แล้ววัดระยะจริงใส่ช่องนี้', calBtn: 'ปรับ', calMm: 'ระยะที่วัดได้ (มม.)',
     jogF: 'หมุนต่อเนื่อง ▶', jogB: '◀ หมุนต่อเนื่อง', jogNote: 'หมุนต่อเนื่องจนกดหยุด (สูงสุด 2 นาที) ถ้าหน้านี้ปิด/ลิงก์ขาดเกิน 6 วินาที บอร์ดหยุดเอง',
     lightOn: 'ไฟขาว: เปิดอยู่ (กดเพื่อปิด)', lightOff: 'ไฟขาว: ปิดอยู่ (กดเพื่อเปิดค้าง)',
+    demo: 'ทดลอง (ไม่ต้องมีบอร์ด)', demoNote: 'โหมดทดลอง: บอร์ดจำลองอยู่ในหน้านี้ ปุ่มต่างๆ ตอบสนองจริงเพื่อลองใช้งาน แต่ไม่ได้สั่งไฟหรือมอเตอร์จริง ใช้ฝึกก่อนต่ออุปกรณ์ได้',
+    adv: 'เดินตามระยะ / สอบเทียบ (ขั้นสูง)',
     quick: 'ปุ่มด่วน', needConnect: 'ยังไม่ได้เชื่อมต่อ — กดปุ่ม "เชื่อมต่อ" ด้านบนก่อน แล้วปุ่มด้านล่างจึงจะใช้ได้', noPowerWarn: 'สั่งแล้ว แต่ยังไม่เห็นไฟ 12 V ที่บอร์ด — รีเลย์/หลอดไฟอาจไม่ติดถ้าซัพพลายปิดอยู่', beltTurn: 'สายพาน', stopBig: 'หยุดทันที',
     shortMove: 'ระยะสั้นกว่า ~50 มม. มอเตอร์แทบไม่ขยับ (ใช้เวลาเร่งความเร็วราว 0.25 วินาที) ใช้ 100 มม. ขึ้นไปตอนทดสอบ',
     power12: 'ต้องมีไฟ 12 V และปล่อยปุ่ม E-stop ก่อน มอเตอร์ถึงจะหมุน มือห่างลูกกลิ้ง',
@@ -49,6 +51,8 @@ const TXT = {
     motor: 'Belt', fwd: 'Forward', back: 'Back', mm: 'mm', stop: 'Stop', run: 'RUN (auto feed)', cal: 'Calibrate: command 100 mm, measure the real distance, enter it here', calBtn: 'Apply', calMm: 'Measured distance (mm)',
     jogF: 'Run continuously ▶', jogB: '◀ Run continuously', jogNote: 'Turns until you press Stop (max 2 min). If this page closes or the link is silent for 6 s, the board stops by itself.',
     lightOn: 'White light: ON (press to turn off)', lightOff: 'White light: OFF (press to latch on)',
+    demo: 'Demo (no board)', demoNote: 'Demo mode: a pretend board lives in this page. Buttons respond so you can practise, but no real light or motor is driven.',
+    adv: 'Move by distance / calibrate (advanced)',
     quick: 'Quick controls', needConnect: 'Not connected — press “Connect” above first, then these buttons work.', noPowerWarn: 'Command sent, but the board sees no 12 V — the relay/light will not turn on while the supply is off.', beltTurn: 'Belt', stopBig: 'Stop now',
     shortMove: 'Moves shorter than ~50 mm barely turn the motor (it needs ~0.25 s to ramp up) — use 100 mm or more when testing',
     power12: 'The motor only turns with 12 V present and the E-stop released. Keep hands off the roller.',
@@ -99,7 +103,7 @@ export default function Control() {
   const connect = async () => {
     setErr(''); setBusy(true)
     try {
-      const l = mode === 'usb' ? new SerialLink({ onLine, onClose }) : new WifiLink({ host, key, onLine, onClose })
+      const l = mode === 'usb' ? new SerialLink({ onLine, onClose }) : mode === 'demo' ? new SimLink({ onLine, onClose }) : new WifiLink({ host, key, onLine, onClose })
       if (mode === 'usb' && !SerialLink.supported()) throw new Error('no-serial')
       link.current = l; await l.connect(); setOn(true)
       if (mode === 'usb') await l.send('NET')
@@ -200,12 +204,13 @@ export default function Control() {
       <section className="card p-5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-xl bg-black/5 p-1 dark:bg-white/10">
-            {['usb', 'wifi'].map((m) => <button key={m} disabled={on} onClick={() => { setMode(m); setErr('') }} className={`rounded-lg px-4 py-1.5 text-sm font-medium disabled:opacity-60 ${mode === m ? 'bg-white shadow dark:bg-ink-700' : ''}`}>{m === 'usb' ? L.usb : L.wifi}</button>)}
+            {['usb', 'wifi', 'demo'].map((m) => <button key={m} disabled={on} onClick={() => { setMode(m); setErr('') }} className={`rounded-lg px-4 py-1.5 text-sm font-medium disabled:opacity-60 ${mode === m ? 'bg-white shadow dark:bg-ink-700' : ''}`}>{m === 'usb' ? L.usb : m === 'wifi' ? L.wifi : L.demo}</button>)}
           </div>
-          {pill(on ? `${L.connected} · ${mode === 'usb' ? 'USB' : 'WiFi'}` : L.notConn, on ? true : undefined)}
+          {pill(on ? `${L.connected} · ${mode === 'usb' ? 'USB' : mode === 'wifi' ? 'WiFi' : 'DEMO'}` : L.notConn, on ? true : undefined)}
           <div className="ml-auto">{on ? <button className="btn-ghost text-sm" onClick={disconnect}>{L.disc}</button> : <button className="btn-primary text-sm" disabled={busy || (mode === 'wifi' && (!base || !validKey(key)))} onClick={connect}>{busy ? '…' : L.conn}</button>}</div>
         </div>
         {mode === 'usb' && !on && <p className="muted mt-3 text-sm">{L.usbHelp}</p>}
+        {mode === 'demo' && <p className="mt-3 rounded-xl bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-900/30 dark:text-sky-100">{L.demoNote}</p>}
         {mode === 'wifi' && !on && (
           <div className="mt-3 flex flex-col gap-2">
             <div className="flex flex-wrap gap-2"><input className={`${inp} min-w-56 flex-1`} placeholder={L.host} value={host} onChange={(e) => setHost(e.target.value)} />
@@ -242,7 +247,7 @@ export default function Control() {
 
         <section className="card p-5">
           <h2 className="mb-3 text-lg">{L.light}</h2>
-          <div className="flex flex-wrap gap-2"><button className={`rounded-xl px-4 py-2 text-sm font-medium disabled:opacity-40 ${ledOn ? 'bg-amber-400 text-black' : 'btn-ghost'}`} disabled={!on} onClick={toggleLed}>{ledOn ? L.lightOn : L.lightOff}</button><Btn on={on} onClick={() => send('ALLOFF')}>{L.allOff}</Btn></div>
+          <div className="flex flex-wrap gap-2"><Btn on={on} onClick={() => send('ALLOFF')}>{L.allOff}</Btn></div>
           <h2 className="mb-2 mt-5 text-lg">{L.sensors}</h2>
           <Btn on={on} onClick={() => send('READ')}>{L.read}</Btn>
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -256,6 +261,7 @@ export default function Control() {
           <h2 className="mb-1 text-lg">{L.motor}</h2><p className="muted mb-3 text-xs">{L.power12}</p>
           <label className="text-sm">{L.speed}: <span className="num font-semibold">{duty} %</span>
             <input type="range" min="20" max="60" value={duty} disabled={!on} onChange={(e) => setDuty(+e.target.value)} onPointerUp={() => send('SPEED ' + duty)} onKeyUp={() => send('SPEED ' + duty)} className="mt-1 w-full" /></label>
+          <details className="mt-3"><summary className="cursor-pointer text-sm font-medium">{L.adv}</summary>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <input type="number" min="1" max="500" value={dist} onChange={(e) => setDist(Math.abs(+e.target.value) || 1)} className={`${inp} num w-24`} /><span className="muted text-sm">{L.mm}</span>{[50, 100, 200].map((v) => <button key={v} className="btn-ghost !px-2 text-xs" onClick={() => setDist(v)}>{v}</button>)}
             <Btn on={on} onClick={() => send('ADV ' + dist)}>{L.fwd}</Btn><Btn on={on} onClick={() => send('ADV -' + dist)}>{L.back}</Btn>
@@ -267,6 +273,7 @@ export default function Control() {
           <p className="muted mt-4 text-xs">{L.cal}</p>
           <div className="mt-1 flex gap-2"><input type="number" placeholder={L.calMm} value={calMm} onChange={(e) => setCalMm(e.target.value)} className={`${inp} num w-44`} /><Btn on={on} onClick={() => calMm && send('CAL ' + calMm)}>{L.calBtn}</Btn></div>
           {st?.k_full != null && <p className="muted mt-2 text-xs">k_full = {st.k_full} mm/s</p>}
+          </details>
         </section>
 
         <section className="card p-5">

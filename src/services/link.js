@@ -99,3 +99,28 @@ export class WifiLink {
   }
   async close() { this.open = false; this.onClose?.('closed') }
 }
+
+// Demo link: a pretend board so the whole Control page can be tried without any hardware.
+export class SimLink {
+  kind = 'demo'
+  constructor({ onLine, onClose }) { this.onLine = onLine; this.onClose = onClose; this.open = false; this.s = { led: 0, moving: 0, duty: 50 }; this.t = null }
+  _emit(o) { setTimeout(() => this.open && this.onLine(JSON.stringify(o)), 30) }
+  _status() { const s = this.s; return { ev: 'status', state: 'idle', id: 0, moving: s.moving, ir: 0, power_ok: 1, k_full: 100, duty_pct: s.duty, speed: s.duty, d_cam: 35, d_sen: 65, d_clear: 100, as7341: 0, mlx90614: 0, auto: 0, led: s.led } }
+  _stop() { clearTimeout(this.t); this.s.moving = 0 }
+  _run(ms) { this._stop(); this.s.moving = 1; this.t = setTimeout(() => { this.s.moving = 0 }, ms) }
+  async connect() { this.open = true; this._emit({ ev: 'boot', fw: 'demo (no board)' }); this._emit(this._status()) }
+  async send(cmd) {
+    if (!this.open) throw new Error('not-open')
+    const [c, a] = String(cmd).trim().toUpperCase().split(/\s+/), n = parseFloat(a)
+    if (c === 'LED') { this.s.led = parseFloat(String(cmd).trim().split(/\s+/)[2]) > 0 ? 1 : 0; this._emit({ ev: 'led_ok' }) }
+    else if (c === 'ALLOFF') { this.s.led = 0; this._stop() }
+    else if (c === 'SPEED') this.s.duty = Math.min(60, Math.max(20, n || 50))
+    else if (c === 'JOG') { this._run(30000); this._emit({ ev: 'jog_start' }) }
+    else if (c === 'ADV') { this._run(Math.min(15000, Math.abs(n || 0) / this.s.duty * 1000 + 250)); this._emit({ ev: 'adv_start' }) }
+    else if (c === 'STOP') this._stop()
+    else if (c === 'READ') this._emit({ ev: 'sensors', t_obj: 4.2, t_amb: 24.6, mq137_raw: 312, as: [120, 240, 480, 900, 1500, 1800, 1400, 800, 300, 90] })
+    else if (c === 'NET') this._emit({ ev: 'net', mode: 'off', ssid: '', ip: '', ap: '', key: '00000000', rssi: 0 })
+    this._emit(this._status())
+  }
+  async close() { this._stop(); this.open = false; this.onClose?.('closed') }
+}
