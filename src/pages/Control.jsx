@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../contexts/I18nContext'
 import { zipStore } from '../services/zip'
 import { frameStats, liveHint, measureLight } from '../services/light'
+import { camLabel, preferCamera } from '../services/camera'
 import { SerialLink, SimLink, WifiLink, hostCandidates, mixedContentRisk, parseLine, validKey, wifiBase } from '../services/link'
 
 const TXT = {
@@ -21,6 +22,7 @@ const TXT = {
     demo: 'ทดลอง (ไม่ต้องมีบอร์ด)', demoNote: 'โหมดทดลอง: บอร์ดจำลองอยู่ในหน้านี้ ปุ่มต่างๆ ตอบสนองจริงเพื่อลองใช้งาน แต่ไม่ได้สั่งไฟหรือมอเตอร์จริง ใช้ฝึกก่อนต่ออุปกรณ์ได้',
     adv: 'เดินตามระยะ / สอบเทียบ (ขั้นสูง)',
     reconnecting: 'ลิงก์หลุด — กำลังต่อใหม่อัตโนมัติ…',
+    camPick: 'เลือกกล้อง',
     quick: 'ปุ่มด่วน', needConnect: 'ยังไม่ได้เชื่อมต่อ — กดปุ่ม "เชื่อมต่อ" ด้านบนก่อน แล้วปุ่มด้านล่างจึงจะใช้ได้', noPowerWarn: 'สั่งแล้ว แต่ยังไม่เห็นไฟ 12 V ที่บอร์ด — รีเลย์/หลอดไฟอาจไม่ติดถ้าซัพพลายปิดอยู่', beltTurn: 'สายพาน', stopBig: 'หยุดทันที',
     shortMove: 'ระยะสั้นกว่า ~50 มม. มอเตอร์แทบไม่ขยับ (ใช้เวลาเร่งความเร็วราว 0.25 วินาที) ใช้ 100 มม. ขึ้นไปตอนทดสอบ',
     power12: 'ต้องมีไฟ 12 V และปล่อยปุ่ม E-stop ก่อน มอเตอร์ถึงจะหมุน มือห่างลูกกลิ้ง',
@@ -55,6 +57,7 @@ const TXT = {
     demo: 'Demo (no board)', demoNote: 'Demo mode: a pretend board lives in this page. Buttons respond so you can practise, but no real light or motor is driven.',
     adv: 'Move by distance / calibrate (advanced)',
     reconnecting: 'Link lost — reconnecting automatically…',
+    camPick: 'Choose camera',
     quick: 'Quick controls', needConnect: 'Not connected — press “Connect” above first, then these buttons work.', noPowerWarn: 'Command sent, but the board sees no 12 V — the relay/light will not turn on while the supply is off.', beltTurn: 'Belt', stopBig: 'Stop now',
     shortMove: 'Moves shorter than ~50 mm barely turn the motor (it needs ~0.25 s to ramp up) — use 100 mm or more when testing',
     power12: 'The motor only turns with 12 V present and the E-stop released. Keep hands off the roller.',
@@ -144,12 +147,25 @@ export default function Control() {
   // ---- camera
   const vid = useRef(null); const cnv = useRef(null); const stream = useRef(null)
   const [cam, setCam] = useState(false); const [shots, setShots] = useState([]); const [camErr, setCamErr] = useState('')
-  const camStart = async () => {
-    setCamErr('')
-    try { stream.current = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } } }); vid.current.srcObject = stream.current; await vid.current.play(); setCam(true) }
-    catch { setCamErr(L.camErr) }
-  }
+  const [camDevs, setCamDevs] = useState([]); const [camId, setCamId] = useState(() => { try { return localStorage.getItem('mq_cam') || '' } catch { return '' } })
+  const openCam = (id) => navigator.mediaDevices.getUserMedia({ video: { ...(id ? { deviceId: { exact: id } } : {}), width: { ideal: 1280 }, height: { ideal: 720 } } })
   const camStop = () => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; setCam(false) }
+  const camStart = async (wanted) => {
+    setCamErr(''); camStop()
+    try {
+      let id = typeof wanted === 'string' ? wanted : camId
+      let s
+      try { s = await openCam(id) } catch { if (!id) throw new Error('cam'); id = ''; s = await openCam('') }     // saved camera unplugged: fall back to the default
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'); setCamDevs(devs)
+      if (!id) {                                                                  // first time: pick the USB webcam, not the built-in / phone one
+        const pref = preferCamera(devs)
+        if (pref && s.getVideoTracks()[0]?.getSettings().deviceId !== pref.deviceId) { try { const s2 = await openCam(pref.deviceId); s.getTracks().forEach((t) => t.stop()); s = s2 } catch { /* keep the default */ } }
+      }
+      const used = s.getVideoTracks()[0]?.getSettings().deviceId || ''
+      setCamId(used); try { localStorage.setItem('mq_cam', used) } catch { /* ignore */ }
+      stream.current = s; vid.current.srcObject = s; await vid.current.play(); setCam(true)
+    } catch { setCamErr(L.camErr) }
+  }
   useEffect(() => () => { stream.current?.getTracks().forEach((t) => t.stop()) }, [])
   const [steady, setSteady] = useState(true); const [live, setLive] = useState(null); const [lc, setLc] = useState(null); const [lcBusy, setLcBusy] = useState(false)
   const probe = useCallback(() => {            // small copy of the current frame → statistics
@@ -297,7 +313,8 @@ export default function Control() {
         <section className="card p-5">
           <h2 className="mb-3 text-lg">{L.camera}</h2>
           <div className="flex flex-wrap gap-2">
-            {cam ? <button className="btn-ghost text-sm" onClick={camStop}>{L.camStop}</button> : <button className="btn-primary text-sm" onClick={camStart}>{L.camStart}</button>}
+            {cam ? <button className="btn-ghost text-sm" onClick={camStop}>{L.camStop}</button> : <button className="btn-primary text-sm" onClick={() => camStart()}>{L.camStart}</button>}
+            {camDevs.length > 1 && <select className={`${inp} max-w-64`} value={camId} onChange={(e) => { setCamId(e.target.value); camStart(e.target.value) }} aria-label={L.camPick}>{camDevs.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{camLabel(d, i)}</option>)}</select>}
             <button className="btn-ghost text-sm disabled:opacity-40" disabled={!cam} onClick={snap}>{L.snap}</button>
           </div>
           {camErr && <p className="mt-2 text-sm text-red-700 dark:text-red-300">{camErr}</p>}
