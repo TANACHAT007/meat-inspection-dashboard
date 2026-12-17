@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SimLink, LineSplitter, parseLine, wifiBase, mixedContentRisk, cmdUrl, pollUrl, validKey, isLocalHost } from '../src/services/link.js'
+import { hostCandidates, nextSince, SimLink, LineSplitter, parseLine, wifiBase, mixedContentRisk, cmdUrl, pollUrl, validKey, isLocalHost } from '../src/services/link.js'
 
 test('LineSplitter joins chunks and drops blank lines', () => {
   const got = []; const s = new LineSplitter((l) => got.push(l))
@@ -36,4 +36,13 @@ test('SimLink answers like a board', async () => {
   const st = lines.filter((x) => x.ev === 'status').pop(); assert.equal(st.duty_pct, 60); assert.equal(st.moving, 1)
   await l.send('STOP'); await new Promise((r) => setTimeout(r, 80)); assert.equal(lines.filter((x) => x.ev === 'status').pop().moving, 0)
   await l.close()
+})
+
+test('hostCandidates: typed host, last good host, then mDNS name, no duplicates', () => {
+  assert.deepEqual(hostCandidates('192.168.1.170', '192.168.1.179'), ['http://192.168.1.170', 'http://192.168.1.179', 'http://meat-station.local'])
+  assert.deepEqual(hostCandidates('', ''), ['http://meat-station.local'])
+  assert.deepEqual(hostCandidates('meat-station.local', 'http://meat-station.local'), ['http://meat-station.local'])
+})
+test('nextSince restarts after a board reboot', () => {
+  assert.equal(nextSince(50, 60), 60); assert.equal(nextSince(50, 3), 0); assert.equal(nextSince(0, 0), 0)
 })

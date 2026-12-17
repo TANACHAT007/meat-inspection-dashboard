@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../contexts/I18nContext'
 import { zipStore } from '../services/zip'
 import { frameStats, liveHint, measureLight } from '../services/light'
-import { SerialLink, SimLink, WifiLink, mixedContentRisk, parseLine, validKey, wifiBase } from '../services/link'
+import { SerialLink, SimLink, WifiLink, hostCandidates, mixedContentRisk, parseLine, validKey, wifiBase } from '../services/link'
 
 const TXT = {
   th: {
@@ -20,6 +20,7 @@ const TXT = {
     lightOn: 'ไฟขาว: เปิดอยู่ (กดเพื่อปิด)', lightOff: 'ไฟขาว: ปิดอยู่ (กดเพื่อเปิดค้าง)',
     demo: 'ทดลอง (ไม่ต้องมีบอร์ด)', demoNote: 'โหมดทดลอง: บอร์ดจำลองอยู่ในหน้านี้ ปุ่มต่างๆ ตอบสนองจริงเพื่อลองใช้งาน แต่ไม่ได้สั่งไฟหรือมอเตอร์จริง ใช้ฝึกก่อนต่ออุปกรณ์ได้',
     adv: 'เดินตามระยะ / สอบเทียบ (ขั้นสูง)',
+    reconnecting: 'ลิงก์หลุด — กำลังต่อใหม่อัตโนมัติ…',
     quick: 'ปุ่มด่วน', needConnect: 'ยังไม่ได้เชื่อมต่อ — กดปุ่ม "เชื่อมต่อ" ด้านบนก่อน แล้วปุ่มด้านล่างจึงจะใช้ได้', noPowerWarn: 'สั่งแล้ว แต่ยังไม่เห็นไฟ 12 V ที่บอร์ด — รีเลย์/หลอดไฟอาจไม่ติดถ้าซัพพลายปิดอยู่', beltTurn: 'สายพาน', stopBig: 'หยุดทันที',
     shortMove: 'ระยะสั้นกว่า ~50 มม. มอเตอร์แทบไม่ขยับ (ใช้เวลาเร่งความเร็วราว 0.25 วินาที) ใช้ 100 มม. ขึ้นไปตอนทดสอบ',
     power12: 'ต้องมีไฟ 12 V และปล่อยปุ่ม E-stop ก่อน มอเตอร์ถึงจะหมุน มือห่างลูกกลิ้ง',
@@ -53,6 +54,7 @@ const TXT = {
     lightOn: 'White light: ON (press to turn off)', lightOff: 'White light: OFF (press to latch on)',
     demo: 'Demo (no board)', demoNote: 'Demo mode: a pretend board lives in this page. Buttons respond so you can practise, but no real light or motor is driven.',
     adv: 'Move by distance / calibrate (advanced)',
+    reconnecting: 'Link lost — reconnecting automatically…',
     quick: 'Quick controls', needConnect: 'Not connected — press “Connect” above first, then these buttons work.', noPowerWarn: 'Command sent, but the board sees no 12 V — the relay/light will not turn on while the supply is off.', beltTurn: 'Belt', stopBig: 'Stop now',
     shortMove: 'Moves shorter than ~50 mm barely turn the motor (it needs ~0.25 s to ramp up) — use 100 mm or more when testing',
     power12: 'The motor only turns with 12 V present and the E-stop released. Keep hands off the roller.',
@@ -98,15 +100,30 @@ export default function Control() {
     if (j.ev === 'net') setNet(j)
     if (j.ev !== 'pins') add('← ' + raw)
   }, [add])
-  const onClose = useCallback((why) => { setOn(false); setSt(null); if (why === 'lost') setErr(L.errLost) }, [L.errLost])
+  const retries = useRef(0); const modeRef = useRef(mode); const reconnectRef = useRef(null)
+  const onClose = useCallback((why) => { setOn(false); setSt(null); if (why === 'lost') { setErr(L.errLost); if (modeRef.current === 'wifi' && retries.current < 5) { retries.current++; setErr(L.reconnecting); setTimeout(() => reconnectRef.current?.(), 2500 * retries.current) } } }, [L.errLost, L.reconnecting])
 
-  const connect = async () => {
+  const connectRef = useRef(null)
+  useEffect(() => { modeRef.current = mode; reconnectRef.current = () => { if (!link.current) connectRef.current?.(true) } })   // always the latest closure
+  const connect = async (auto = false) => {
+    if (!auto) retries.current = 0
     setErr(''); setBusy(true)
     try {
-      const l = mode === 'usb' ? new SerialLink({ onLine, onClose }) : mode === 'demo' ? new SimLink({ onLine, onClose }) : new WifiLink({ host, key, onLine, onClose })
-      if (mode === 'usb' && !SerialLink.supported()) throw new Error('no-serial')
-      link.current = l; await l.connect(); setOn(true)
-      if (mode === 'usb') await l.send('NET')
+      if (mode === 'wifi') {                                                  // try the typed address, the last one that worked, then meat-station.local
+        let lastErr = null, ok = false
+        const last = (() => { try { return JSON.parse(localStorage.getItem('mq_last_host') || '""') } catch { return '' } })()
+        for (const base of hostCandidates(host, last)) {
+          const l = new WifiLink({ host: base, key, onLine, onClose })
+          try { link.current = l; await l.connect(); setOn(true); ok = true; retries.current = 0; try { localStorage.setItem('mq_last_host', JSON.stringify(base)) } catch { /* ignore */ } if (base !== wifiBase(host)) add('ℹ ' + base); break }
+          catch (e) { lastErr = e; link.current = null; if (String(e.message) === 'bad-key') throw e }
+        }
+        if (!ok) throw lastErr || new Error('timeout')
+      } else {
+        const l = mode === 'demo' ? new SimLink({ onLine, onClose }) : new SerialLink({ onLine, onClose })
+        if (mode === 'usb' && !SerialLink.supported()) throw new Error('no-serial')
+        link.current = l; await l.connect(); setOn(true)
+        if (mode === 'usb') await l.send('NET')
+      }
     } catch (e) {
       link.current = null
       const m = String(e.message || e.name)
@@ -115,7 +132,8 @@ export default function Control() {
     }
     setBusy(false)
   }
-  const disconnect = async () => { try { await link.current?.close() } catch { /* ignore */ } link.current = null }
+  useEffect(() => { connectRef.current = connect })
+  const disconnect = async () => { retries.current = 99; try { await link.current?.close() } catch { /* ignore */ } link.current = null }
   useEffect(() => () => { link.current?.close?.() }, [])
   const send = async (c) => {
     if (!link.current || !on) { setErr(L.needConn); return }

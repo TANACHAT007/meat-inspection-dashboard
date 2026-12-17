@@ -26,6 +26,15 @@ export function wifiBase(host) {
 export const mixedContentRisk = (base, pageProtocol) => pageProtocol === 'https:' && base.startsWith('http:') && !isLocalHost(base)
 export const cmdUrl = (base, key, c) => `${base}/cmd?k=${encodeURIComponent(key)}&c=${encodeURIComponent(c)}`
 export const pollUrl = (base, key, since) => `${base}/poll?k=${encodeURIComponent(key)}&since=${since}`
+// the board's IP can change after a router/board restart (DHCP): also try its mDNS name, and the last address that worked
+export const MDNS_HOST = 'meat-station.local'
+export function hostCandidates(host, last) {
+  const out = []
+  for (const h of [host, last, MDNS_HOST]) { const b = wifiBase(h); if (b && !out.includes(b)) out.push(b) }
+  return out
+}
+// the board restarted (its sequence counter went back to 0): start reading from the beginning again
+export const nextSince = (since, seq) => (Number.isFinite(seq) && seq < since ? 0 : seq)
 export const validKey = (k) => /^\d{8}$/.test(String(k || '').trim())
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -87,7 +96,7 @@ export class WifiLink {
     while (this.open) {
       try {
         const r = await this._get(pollUrl(this.base, this.key, this.since)); const j = await r.json()
-        this.since = j.seq; this.fails = 0
+        this.since = nextSince(this.since, j.seq); this.fails = 0
         for (const l of j.lines || []) this.onLine(l)
       } catch { if (++this.fails >= 6 && this.open) { this.open = false; this.onClose?.('lost'); return } }
       await sleep(400)
