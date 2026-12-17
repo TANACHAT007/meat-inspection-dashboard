@@ -162,7 +162,7 @@ export default function Control() {
         if (pref && s.getVideoTracks()[0]?.getSettings().deviceId !== pref.deviceId) { try { const s2 = await openCam(pref.deviceId); s.getTracks().forEach((t) => t.stop()); s = s2 } catch { /* keep the default */ } }
       }
       const used = s.getVideoTracks()[0]?.getSettings().deviceId || ''
-      setCamId(used); try { localStorage.setItem('mq_cam', used) } catch { /* ignore */ }
+      setCamId(used)                                                              // remembered only when the user picks one from the list (see the select)
       stream.current = s; vid.current.srcObject = s; await vid.current.play(); setCam(true)
     } catch { setCamErr(L.camErr) }
   }
@@ -314,7 +314,7 @@ export default function Control() {
           <h2 className="mb-3 text-lg">{L.camera}</h2>
           <div className="flex flex-wrap gap-2">
             {cam ? <button className="btn-ghost text-sm" onClick={camStop}>{L.camStop}</button> : <button className="btn-primary text-sm" onClick={() => camStart()}>{L.camStart}</button>}
-            {camDevs.length > 1 && <select className={`${inp} max-w-64`} value={camId} onChange={(e) => { setCamId(e.target.value); camStart(e.target.value) }} aria-label={L.camPick}>{camDevs.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{camLabel(d, i)}</option>)}</select>}
+            {camDevs.length > 1 && <select className={`${inp} max-w-64`} value={camId} onChange={(e) => { setCamId(e.target.value); try { localStorage.setItem('mq_cam', e.target.value) } catch { /* ignore */ } camStart(e.target.value) }} aria-label={L.camPick}>{camDevs.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{camLabel(d, i)}</option>)}</select>}
             <button className="btn-ghost text-sm disabled:opacity-40" disabled={!cam} onClick={snap}>{L.snap}</button>
           </div>
           {camErr && <p className="mt-2 text-sm text-red-700 dark:text-red-300">{camErr}</p>}
