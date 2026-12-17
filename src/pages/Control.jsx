@@ -237,12 +237,19 @@ export default function Control() {
     <div className="flex flex-col gap-5">
       <div><h1 className="text-2xl">{L.title}</h1><p className="muted text-sm">{L.sub}</p></div>
 
+      <div className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center gap-2 rounded-2xl border border-black/5 bg-white/85 px-3 py-2 shadow-soft backdrop-blur dark:border-white/10 dark:bg-ink-800/85">
+        {pill(on ? `${mode === 'usb' ? 'USB' : mode === 'wifi' ? 'WiFi' : 'DEMO'} · ${L.connected}` : L.notConn, on ? true : undefined)}
+        {on && st && <span className="num text-sm font-medium">{st.state}{st.moving ? ' ●' : ''}</span>}
+        {on && st && pill(st.power_ok ? L.powerOk : L.powerNo, !!st.power_ok)}
+        <button className="ml-auto h-10 rounded-xl bg-red-600 px-5 text-sm font-semibold text-white shadow-sm transition active:scale-95 disabled:opacity-40" disabled={!on} onClick={() => send('STOP')} aria-label={L.stopBig}>■ {L.stopBig}</button>
+      </div>
+
       <section className="card p-5">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl bg-black/5 p-1 dark:bg-white/10">
+          {!on && <div className="inline-flex rounded-xl bg-black/5 p-1 dark:bg-white/10">
             {['usb', 'wifi', 'demo'].map((m) => <button key={m} disabled={on} onClick={() => { setMode(m); setErr('') }} className={`rounded-lg px-4 py-1.5 text-sm font-medium disabled:opacity-60 ${mode === m ? 'bg-white shadow dark:bg-ink-700' : ''}`}>{m === 'usb' ? L.usb : m === 'wifi' ? L.wifi : L.demo}</button>)}
-          </div>
-          {pill(on ? `${L.connected} · ${mode === 'usb' ? 'USB' : mode === 'wifi' ? 'WiFi' : 'DEMO'}` : L.notConn, on ? true : undefined)}
+          </div>}
+          {on && <span className="muted text-sm">{mode === 'wifi' ? base : mode === 'usb' ? 'USB' : 'DEMO'}</span>}
           <div className="ml-auto">{on ? <button className="btn-ghost text-sm" onClick={disconnect}>{L.disc}</button> : <button className="btn-primary text-sm" disabled={busy || (mode === 'wifi' && (!base || !validKey(key)))} onClick={connect}>{busy ? '…' : L.conn}</button>}</div>
         </div>
         {mode === 'usb' && !on && <p className="muted mt-3 text-sm">{L.usbHelp}</p>}
@@ -260,12 +267,11 @@ export default function Control() {
       <section className="card p-5">
         <h2 className="mb-3 text-lg">{L.quick}</h2>
         {!on && <div className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">{L.needConnect}</div>}
-        <button className={`h-16 w-full rounded-2xl text-lg font-semibold disabled:opacity-40 ${ledOn ? 'bg-amber-400 text-black' : 'btn-ghost border border-black/10 dark:border-white/20'}`} disabled={!on} onClick={toggleLed}>{ledOn ? '💡 ' + L.lightOn : '💡 ' + L.lightOff}</button>
-        {on && ledOn && st && !st.power_ok && <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{L.noPowerWarn}</p>}
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          <button className="btn-ghost h-14 rounded-2xl border border-black/10 text-base font-medium disabled:opacity-40 dark:border-white/20" disabled={!on} onClick={() => send('JOG -1')}>◀ {L.beltTurn}</button>
-          <button className="h-14 rounded-2xl bg-red-600 text-base font-semibold text-white disabled:opacity-40" disabled={!on} onClick={() => send('STOP')}>■ {L.stopBig}</button>
-          <button className="btn-ghost h-14 rounded-2xl border border-black/10 text-base font-medium disabled:opacity-40 dark:border-white/20" disabled={!on} onClick={() => send('JOG 1')}>{L.beltTurn} ▶</button>
+        <div className="grid grid-cols-3 gap-3">
+          <button className={`col-span-3 flex h-20 items-center justify-center gap-3 rounded-2xl text-lg font-semibold transition active:scale-[0.98] disabled:opacity-40 ${ledOn ? 'bg-amber-400 text-black shadow-[0_0_28px_rgba(251,191,36,0.55)]' : 'border border-black/10 bg-black/[0.03] dark:border-white/15 dark:bg-white/5'}`} disabled={!on} onClick={toggleLed}><span className="text-2xl">💡</span>{ledOn ? L.lightOn : L.lightOff}</button>
+          <button className="col-span-1 h-16 rounded-2xl border border-black/10 bg-black/[0.03] text-base font-medium transition active:scale-95 disabled:opacity-40 dark:border-white/15 dark:bg-white/5" disabled={!on} onClick={() => send('JOG -1')}>◀ {L.beltTurn}</button>
+          <div className="col-span-1 flex items-center justify-center rounded-2xl bg-black/[0.03] text-sm dark:bg-white/5"><span className="muted">{L.speed}</span>&nbsp;<span className="num font-semibold">{st ? num(st.duty_pct) + ' %' : '—'}</span></div>
+          <button className="col-span-1 h-16 rounded-2xl border border-black/10 bg-black/[0.03] text-base font-medium transition active:scale-95 disabled:opacity-40 dark:border-white/15 dark:bg-white/5" disabled={!on} onClick={() => send('JOG 1')}>{L.beltTurn} ▶</button>
         </div>
         <p className="muted mt-2 text-xs">{L.jogNote}</p>
       </section>
