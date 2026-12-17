@@ -37,6 +37,7 @@ export function hostCandidates(host, last) {
 export const nextSince = (since, seq) => (Number.isFinite(seq) && seq < since ? 0 : seq)
 export const validKey = (k) => /^\d{8}$/.test(String(k || '').trim())
 
+export const POLL_MS = 250                              // how often the page asks the board for new lines (the board answers in ~30-110 ms)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const withTimeout = (p, ms, ctrl) => { const t = setTimeout(() => ctrl.abort(), ms); return p.finally(() => clearTimeout(t)) }
 
@@ -99,12 +100,14 @@ export class WifiLink {
         this.since = nextSince(this.since, j.seq); this.fails = 0
         for (const l of j.lines || []) this.onLine(l)
       } catch { if (++this.fails >= 6 && this.open) { this.open = false; this.onClose?.('lost'); return } }
-      await sleep(400)
+      await new Promise((res) => { this._wake = res; this._timer = setTimeout(res, POLL_MS) })   // a command can wake this early (_kick)
     }
   }
+  _kick() { clearTimeout(this._timer); this._wake?.() }
   async send(cmd) {
     if (!this.open) throw new Error('not-open')
     const r = await this._get(cmdUrl(this.base, this.key, cmd)); if (!r.ok) throw new Error('send-failed')
+    this._kick(); setTimeout(() => this._kick(), 150)          // fetch the board's answer now instead of waiting for the next tick
   }
   async close() { this.open = false; this.onClose?.('closed') }
 }

@@ -223,8 +223,10 @@ export default function Control() {
     const l = document.createElement('a'); l.href = u; l.download = `meat_dataset_${new Date().toISOString().slice(0, 10)}.zip`; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000)
   }
   const [ledLocal, setLedLocal] = useState(false)
-  const ledOn = on && st && st.led != null ? !!st.led : ledLocal                // the board reports the real relay state
-  const toggleLed = async () => { const next = !ledOn; setLedLocal(next); await send(next ? 'LED W 255' : 'LED W 0'); await send('STATUS') }   // latches: stays on until pressed again
+  const [ledPend, setLedPend] = useState(null)                                   // the state just asked for, until the board confirms it (or 2 s pass)
+  const boardLed = on && st && st.led != null ? !!st.led : null
+  const ledOn = ledPend != null && boardLed !== ledPend ? ledPend : (boardLed ?? ledLocal)     // show the press at once; the board's reported relay state takes over
+  const toggleLed = async () => { const next = !ledOn; setLedLocal(next); setLedPend(next); setTimeout(() => setLedPend(null), 2000); await send(next ? 'LED W 255' : 'LED W 0'); await send('STATUS') }
   const wifiSend = () => { if (ssid.trim()) { send(`WIFI ${ssid.trim()} ${pass}`); if (ssid2.trim()) setTimeout(() => send(`WIFI 2 ${ssid2.trim()} ${pass2}`), 600) } }
   const useNet = () => { if (net?.ip) { setMode('wifi'); setHost(net.ip); setKey(net.key); disconnect() } }
   const num = (v, d = 0) => (v == null || Number.isNaN(Number(v)) ? '—' : Number(v).toFixed(d))
