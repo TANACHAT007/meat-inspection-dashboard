@@ -17,6 +17,7 @@ const TXT = {
     light: 'ไฟขาว (รีเลย์ เปิด/ปิด)', on: 'เปิด', off: 'ปิด', allOff: 'ปิดไฟทั้งหมด',
     motor: 'สายพาน', fwd: 'เดินหน้า', back: 'ถอย', mm: 'มม.', stop: 'หยุด', run: 'RUN (ป้อนอัตโนมัติ)', cal: 'สอบเทียบระยะ: สั่งเดิน 100 มม. แล้ววัดระยะจริงใส่ช่องนี้', calBtn: 'ปรับ', calMm: 'ระยะที่วัดได้ (มม.)',
     jogF: 'หมุนต่อเนื่อง ▶', jogB: '◀ หมุนต่อเนื่อง', jogNote: 'หมุนต่อเนื่องจนกดหยุด (สูงสุด 2 นาที) ถ้าหน้านี้ปิด/ลิงก์ขาดเกิน 6 วินาที บอร์ดหยุดเอง',
+    lightOn: 'ไฟขาว: เปิดอยู่ (กดเพื่อปิด)', lightOff: 'ไฟขาว: ปิดอยู่ (กดเพื่อเปิดค้าง)',
     shortMove: 'ระยะสั้นกว่า ~50 มม. มอเตอร์แทบไม่ขยับ (ใช้เวลาเร่งความเร็วราว 0.25 วินาที) ใช้ 100 มม. ขึ้นไปตอนทดสอบ',
     power12: 'ต้องมีไฟ 12 V และปล่อยปุ่ม E-stop ก่อน มอเตอร์ถึงจะหมุน มือห่างลูกกลิ้ง',
     sensors: 'เซนเซอร์', read: 'อ่านเซนเซอร์', temp: 'อุณหภูมิผิว / รอบข้าง', gas: 'MQ-137 (ดิบ)', spectral: 'AS7341 (10 ช่อง)', none: 'ไม่มีข้อมูล',
@@ -46,6 +47,7 @@ const TXT = {
     light: 'White light (relay on/off)', on: 'On', off: 'Off', allOff: 'All off',
     motor: 'Belt', fwd: 'Forward', back: 'Back', mm: 'mm', stop: 'Stop', run: 'RUN (auto feed)', cal: 'Calibrate: command 100 mm, measure the real distance, enter it here', calBtn: 'Apply', calMm: 'Measured distance (mm)',
     jogF: 'Run continuously ▶', jogB: '◀ Run continuously', jogNote: 'Turns until you press Stop (max 2 min). If this page closes or the link is silent for 6 s, the board stops by itself.',
+    lightOn: 'White light: ON (press to turn off)', lightOff: 'White light: OFF (press to latch on)',
     shortMove: 'Moves shorter than ~50 mm barely turn the motor (it needs ~0.25 s to ramp up) — use 100 mm or more when testing',
     power12: 'The motor only turns with 12 V present and the E-stop released. Keep hands off the roller.',
     sensors: 'Sensors', read: 'Read sensors', temp: 'Surface / ambient temp', gas: 'MQ-137 (raw)', spectral: 'AS7341 (10 channels)', none: 'no data',
@@ -180,6 +182,9 @@ export default function Control() {
     const u = URL.createObjectURL(new Blob([zipStore(files)], { type: 'application/zip' }))
     const l = document.createElement('a'); l.href = u; l.download = `meat_dataset_${new Date().toISOString().slice(0, 10)}.zip`; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000)
   }
+  const [ledLocal, setLedLocal] = useState(false)
+  const ledOn = on && st && st.led != null ? !!st.led : ledLocal                // the board reports the real relay state
+  const toggleLed = async () => { const next = !ledOn; setLedLocal(next); await send(next ? 'LED W 255' : 'LED W 0'); await send('STATUS') }   // latches: stays on until pressed again
   const wifiSend = () => { if (ssid.trim()) { send(`WIFI ${ssid.trim()} ${pass}`); if (ssid2.trim()) setTimeout(() => send(`WIFI 2 ${ssid2.trim()} ${pass2}`), 600) } }
   const useNet = () => { if (net?.ip) { setMode('wifi'); setHost(net.ip); setKey(net.key); disconnect() } }
   const num = (v, d = 0) => (v == null || Number.isNaN(Number(v)) ? '—' : Number(v).toFixed(d))
@@ -222,7 +227,7 @@ export default function Control() {
 
         <section className="card p-5">
           <h2 className="mb-3 text-lg">{L.light}</h2>
-          <div className="flex flex-wrap gap-2"><Btn on={on} onClick={() => send('LED W 255')}>{L.on}</Btn><Btn on={on} onClick={() => send('LED W 0')}>{L.off}</Btn><Btn on={on} onClick={() => send('ALLOFF')}>{L.allOff}</Btn></div>
+          <div className="flex flex-wrap gap-2"><button className={`rounded-xl px-4 py-2 text-sm font-medium disabled:opacity-40 ${ledOn ? 'bg-amber-400 text-black' : 'btn-ghost'}`} disabled={!on} onClick={toggleLed}>{ledOn ? L.lightOn : L.lightOff}</button><Btn on={on} onClick={() => send('ALLOFF')}>{L.allOff}</Btn></div>
           <h2 className="mb-2 mt-5 text-lg">{L.sensors}</h2>
           <Btn on={on} onClick={() => send('READ')}>{L.read}</Btn>
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
