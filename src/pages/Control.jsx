@@ -18,6 +18,7 @@ const TXT = {
     motor: 'สายพาน', fwd: 'เดินหน้า', back: 'ถอย', mm: 'มม.', stop: 'หยุด', run: 'RUN (ป้อนอัตโนมัติ)', cal: 'สอบเทียบระยะ: สั่งเดิน 100 มม. แล้ววัดระยะจริงใส่ช่องนี้', calBtn: 'ปรับ', calMm: 'ระยะที่วัดได้ (มม.)',
     jogF: 'หมุนต่อเนื่อง ▶', jogB: '◀ หมุนต่อเนื่อง', jogNote: 'หมุนต่อเนื่องจนกดหยุด (สูงสุด 2 นาที) ถ้าหน้านี้ปิด/ลิงก์ขาดเกิน 6 วินาที บอร์ดหยุดเอง',
     lightOn: 'ไฟขาว: เปิดอยู่ (กดเพื่อปิด)', lightOff: 'ไฟขาว: ปิดอยู่ (กดเพื่อเปิดค้าง)',
+    quick: 'ปุ่มด่วน', needConnect: 'ยังไม่ได้เชื่อมต่อ — กดปุ่ม "เชื่อมต่อ" ด้านบนก่อน แล้วปุ่มด้านล่างจึงจะใช้ได้', noPowerWarn: 'สั่งแล้ว แต่ยังไม่เห็นไฟ 12 V ที่บอร์ด — รีเลย์/หลอดไฟอาจไม่ติดถ้าซัพพลายปิดอยู่', beltTurn: 'สายพาน', stopBig: 'หยุดทันที',
     shortMove: 'ระยะสั้นกว่า ~50 มม. มอเตอร์แทบไม่ขยับ (ใช้เวลาเร่งความเร็วราว 0.25 วินาที) ใช้ 100 มม. ขึ้นไปตอนทดสอบ',
     power12: 'ต้องมีไฟ 12 V และปล่อยปุ่ม E-stop ก่อน มอเตอร์ถึงจะหมุน มือห่างลูกกลิ้ง',
     sensors: 'เซนเซอร์', read: 'อ่านเซนเซอร์', temp: 'อุณหภูมิผิว / รอบข้าง', gas: 'MQ-137 (ดิบ)', spectral: 'AS7341 (10 ช่อง)', none: 'ไม่มีข้อมูล',
@@ -48,6 +49,7 @@ const TXT = {
     motor: 'Belt', fwd: 'Forward', back: 'Back', mm: 'mm', stop: 'Stop', run: 'RUN (auto feed)', cal: 'Calibrate: command 100 mm, measure the real distance, enter it here', calBtn: 'Apply', calMm: 'Measured distance (mm)',
     jogF: 'Run continuously ▶', jogB: '◀ Run continuously', jogNote: 'Turns until you press Stop (max 2 min). If this page closes or the link is silent for 6 s, the board stops by itself.',
     lightOn: 'White light: ON (press to turn off)', lightOff: 'White light: OFF (press to latch on)',
+    quick: 'Quick controls', needConnect: 'Not connected — press “Connect” above first, then these buttons work.', noPowerWarn: 'Command sent, but the board sees no 12 V — the relay/light will not turn on while the supply is off.', beltTurn: 'Belt', stopBig: 'Stop now',
     shortMove: 'Moves shorter than ~50 mm barely turn the motor (it needs ~0.25 s to ramp up) — use 100 mm or more when testing',
     power12: 'The motor only turns with 12 V present and the E-stop released. Keep hands off the roller.',
     sensors: 'Sensors', read: 'Read sensors', temp: 'Surface / ambient temp', gas: 'MQ-137 (raw)', spectral: 'AS7341 (10 channels)', none: 'no data',
@@ -212,6 +214,19 @@ export default function Control() {
             {base && mixedContentRisk(base, location.protocol) && <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">{L.mixed} <a className="underline" href={base + '/'} target="_blank" rel="noopener noreferrer">{L.openBoard} →</a></div>}
           </div>)}
         {err && <div className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/30 dark:text-red-100">{err}</div>}
+      </section>
+
+      <section className="card p-5">
+        <h2 className="mb-3 text-lg">{L.quick}</h2>
+        {!on && <div className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">{L.needConnect}</div>}
+        <button className={`h-16 w-full rounded-2xl text-lg font-semibold disabled:opacity-40 ${ledOn ? 'bg-amber-400 text-black' : 'btn-ghost border border-black/10 dark:border-white/20'}`} disabled={!on} onClick={toggleLed}>{ledOn ? '💡 ' + L.lightOn : '💡 ' + L.lightOff}</button>
+        {on && ledOn && st && !st.power_ok && <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{L.noPowerWarn}</p>}
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <button className="btn-ghost h-14 rounded-2xl border border-black/10 text-base font-medium disabled:opacity-40 dark:border-white/20" disabled={!on} onClick={() => send('JOG -1')}>◀ {L.beltTurn}</button>
+          <button className="h-14 rounded-2xl bg-red-600 text-base font-semibold text-white disabled:opacity-40" disabled={!on} onClick={() => send('STOP')}>■ {L.stopBig}</button>
+          <button className="btn-ghost h-14 rounded-2xl border border-black/10 text-base font-medium disabled:opacity-40 dark:border-white/20" disabled={!on} onClick={() => send('JOG 1')}>{L.beltTurn} ▶</button>
+        </div>
+        <p className="muted mt-2 text-xs">{L.jogNote}</p>
       </section>
 
       <div className="grid gap-5 lg:grid-cols-2">
