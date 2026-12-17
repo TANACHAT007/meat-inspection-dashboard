@@ -42,7 +42,7 @@ const withTimeout = (p, ms, ctrl) => { const t = setTimeout(() => ctrl.abort(), 
 
 export class SerialLink {
   kind = 'usb'
-  constructor({ onLine, onClose }) { this.onLine = onLine; this.onClose = onClose; this.port = null; this.writer = null; this.reader = null; this.open = false }
+  constructor({ onLine, onClose }) { this.onLine = onLine; this.onClose = onClose; this.port = null; this.writer = null; this.reader = null; this.open = false; this.heard = false }
   static supported() { return typeof navigator !== 'undefined' && 'serial' in navigator }
   async connect() {
     if (!SerialLink.supported()) throw new Error('no-serial')
@@ -50,11 +50,11 @@ export class SerialLink {
     await this.port.open({ baudRate: 115200 })
     this.writer = this.port.writable.getWriter(); this.open = true
     this._read()
-    await sleep(2000)                                    // opening the port resets the board
-    await this.send('STATUS')
+    // opening the port resets the board (it needs ~3 s to boot): ask for STATUS until it answers, up to 8 s
+    for (let t0 = Date.now(); Date.now() - t0 < 8000 && !this.heard;) { await sleep(700); try { await this.send('STATUS') } catch { break } }
   }
   async _read() {
-    const dec = new TextDecoder(); const split = new LineSplitter((l) => this.onLine(l))
+    const dec = new TextDecoder(); const split = new LineSplitter((l) => { this.heard = true; this.onLine(l) })
     try {
       while (this.open && this.port.readable) {
         this.reader = this.port.readable.getReader()
