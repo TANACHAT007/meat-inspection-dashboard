@@ -21,16 +21,18 @@ const std = (a) => { const m = avg(a); return Math.sqrt(avg(a.map((v) => (v - m)
 const r1 = (v) => Math.round(v * 10) / 10; const r2 = (v) => Math.round(v * 100) / 100
 
 export function measureLight(off, on) {
-  const meanOff = avg(off.map((s) => s.mean)); const meanOn = avg(on.map((s) => s.mean))
+  const hasOff = off.length > 0                    // steady mode: the light stays on, no OFF baseline
+  const meanOff = hasOff ? avg(off.map((s) => s.mean)) : null; const meanOn = avg(on.map((s) => s.mean))
   const cells = Array.from({ length: 9 }, (_, k) => avg(on.map((s) => s.cells[k])))
   const rgb = [0, 1, 2].map((k) => avg(on.map((s) => s.rgb[k]))); const rm = Math.max(avg(rgb), 1e-6)
   const rep = {
-    meanOff: r1(meanOff), meanOn: r1(meanOn), delta: r1(meanOn - meanOff), clipped: r2(avg(on.map((s) => s.clipped))), dark: r2(avg(on.map((s) => s.dark))),
+    meanOff: hasOff ? r1(meanOff) : null, meanOn: r1(meanOn), delta: hasOff ? r1(meanOn - meanOff) : null, clipped: r2(avg(on.map((s) => s.clipped))), dark: r2(avg(on.map((s) => s.dark))),
     uniformity: r2(Math.min(...cells) / Math.max(Math.max(...cells), 1e-6)), flicker: r2((100 * std(on.map((s) => s.mean))) / Math.max(meanOn, 1e-6)),
     cast: rgb.map((v) => r2(v / rm)),                                  // R, G, B relative to their mean (1.0 = neutral)
   }
   const advice = []
-  if (rep.delta < 25) advice.push('noChange')
+  if (hasOff && rep.delta < 25) advice.push('noChange')
+  if (!hasOff && rep.meanOn < 15) advice.push('veryDark')
   if (rep.meanOn < 70) advice.push('dark')
   if (rep.clipped > 3) advice.push('clipped')
   if (rep.meanOn > 200) advice.push('bright')

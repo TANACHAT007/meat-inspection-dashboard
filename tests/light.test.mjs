@@ -24,3 +24,7 @@ test('clipping, flicker and colour cast are flagged', () => {
 test('liveHint thresholds', () => {
   assert.equal(liveHint({ mean: 5, clipped: 0 }), 'veryDark'); assert.equal(liveHint({ mean: 120, clipped: 0 }), 'good'); assert.equal(liveHint({ mean: 120, clipped: 9 }), 'clipped')
 })
+test('steady mode (no OFF frames): no delta, still judges brightness', () => {
+  const a = measureLight([], [frame(120), frame(121)]); assert.equal(a.rep.delta, null); assert.deepEqual(a.advice, ['ok'])
+  assert.ok(measureLight([], [frame(5)]).advice.includes('veryDark'))
+})
