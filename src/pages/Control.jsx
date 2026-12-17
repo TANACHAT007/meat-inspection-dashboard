@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../contexts/I18nContext'
 import { zipStore } from '../services/zip'
+import { frameStats, liveHint, measureLight } from '../services/light'
 import { SerialLink, WifiLink, mixedContentRisk, parseLine, validKey, wifiBase } from '../services/link'
 
 const TXT = {
@@ -22,6 +23,13 @@ const TXT = {
     camera: 'กล้อง', camStart: 'เปิดกล้อง', camStop: 'ปิดกล้อง', snap: 'ถ่ายภาพ (เปิดไฟ → ถ่าย → ปิดไฟ)', mean: 'ความสว่างเฉลี่ย', save: 'บันทึก', camErr: 'เปิดกล้องไม่ได้ (ตรวจสิทธิ์กล้อง)',
     dataset: 'เก็บภาพสำหรับเทรน', card: 'รหัสการ์ด/ชิ้นเนื้อ', gradeLow: 'ไขมันน้อย', gradeMed: 'ปานกลาง', gradeHigh: 'ไขมันมาก', collect: 'ถ่ายเก็บ', exportZip: 'ส่งออก ZIP', clearAll: 'ลบทั้งหมด', images: 'ภาพ',
     dataNote: 'ภาพเก็บในหน้านี้เท่านั้น ส่งออก ZIP ก่อนปิดหน้า แล้วเทรนด้วย python train.py <โฟลเดอร์ที่แตก> (ป้ายเกรดเป็นการประเมินด้วยตา ไม่ใช่ผู้เชี่ยวชาญ)', wifi2: 'WiFi สำรอง (ไม่บังคับ)', sendBoth: 'ส่งให้บอร์ด',
+    light2: 'ตรวจค่าแสง', liveMeter: 'ความสว่างสด', lcRun: 'ตรวจ (ไฟปิด 2 วิ → ไฟเปิด 3 วิ)', lcRunning: 'กำลังตรวจ…', lcNeed: 'ต้องเปิดกล้องและเชื่อมต่อบอร์ดก่อน',
+    lcOff: 'ไฟปิด', lcOn: 'ไฟเปิด', lcDelta: 'สว่างขึ้น', lcClip: 'ขาวจ้า', lcUni: 'ความสม่ำเสมอ', lcFlick: 'กะพริบ', lcCast: 'โทนสี R/G/B', lcNote: 'ตัวเลขนี้ใช้เทียบก่อน/หลังปรับไฟ เกณฑ์เป็นกฎคร่าวๆ ยังไม่ผ่านการสอบเทียบ ไม่มีแผ่นขาว/เทาในภาพ ค่าสีจึงเป็นตัวเลขสัมพัทธ์',
+    h_veryDark: 'มืดมาก — กล้องอาจชี้ผิดที่หรือถูกบัง', h_dark: 'ค่อนข้างมืด', h_clipped: 'มีส่วนขาวจ้า', h_bright: 'สว่างเกินไป', h_good: 'ความสว่างพอใช้',
+    a_noChange: 'ไฟขาวแทบไม่ทำให้ภาพสว่างขึ้น — ตรวจรีเลย์ ไฟ 12 V ทิศของไฟ หรือว่ากล้องมองส่วนที่แสงไม่ตก', a_dark: 'ภาพมืด (เฉลี่ย < 70) — เพิ่มไฟ หรือเพิ่ม exposure กล้อง',
+    a_clipped: 'มีพื้นที่ขาวจ้า (> 3 %) — ลดไฟ ใช้ตัวกระจายแสง หรือปรับมุมไฟหลบแสงสะท้อน', a_bright: 'สว่างเกินไป (เฉลี่ย > 200) — ลดแสงหรือ exposure',
+    a_uneven: 'แสงไม่สม่ำเสมอ (ต่ำสุด/สูงสุด < 0.6) — ปรับตำแหน่งไฟหรือเพิ่มแผ่นกระจายแสง', a_flicker: 'ภาพสว่างไม่นิ่ง (> 3 %) — ล็อก exposure และ white balance ของกล้อง',
+    a_cast: 'แสงมีโทนสี (R/G/B ต่างกัน > 15 %) — ใช้แผ่นขาว/เทาปรับสมดุลสี หรือเปลี่ยนสีอุณหภูมิของไฟ', a_ok: 'ค่าแสงอยู่ในเกณฑ์ใช้งานได้ตามกฎคร่าวๆ — บันทึกตัวเลขไว้เทียบหลังเปลี่ยนไฟ',
     log: 'บันทึกการสื่อสาร', clear: 'ล้าง', needConn: 'ต้องเชื่อมต่อก่อน',
   },
   en: {
@@ -42,6 +50,13 @@ const TXT = {
     camera: 'Camera', camStart: 'Start camera', camStop: 'Stop camera', snap: 'Snap (light on → capture → light off)', mean: 'Mean brightness', save: 'Save', camErr: 'Cannot open the camera (check permission)',
     dataset: 'Collect training images', card: 'Card / piece ID', gradeLow: 'Low fat', gradeMed: 'Medium', gradeHigh: 'High fat', collect: 'Capture', exportZip: 'Export ZIP', clearAll: 'Clear all', images: 'images',
     dataNote: 'Images live only on this page — export the ZIP before closing, then train with python train.py <unzipped folder> (grade labels are visual estimates, not expert grading)', wifi2: 'Backup WiFi (optional)', sendBoth: 'Send to board',
+    light2: 'Light check', liveMeter: 'Live brightness', lcRun: 'Check (light off 2 s → on 3 s)', lcRunning: 'Checking…', lcNeed: 'Start the camera and connect the board first',
+    lcOff: 'Light off', lcOn: 'Light on', lcDelta: 'Brightness gain', lcClip: 'Clipped', lcUni: 'Uniformity', lcFlick: 'Flicker', lcCast: 'Cast R/G/B', lcNote: 'Use these numbers to compare before/after changing the lights. Thresholds are rough rules, not calibrated. No white/gray card in view, so colours are relative.',
+    h_veryDark: 'Very dark — camera may be aimed wrong or blocked', h_dark: 'Rather dark', h_clipped: 'Some blown-out areas', h_bright: 'Too bright', h_good: 'Brightness OK',
+    a_noChange: 'The white light barely brightens the picture — check the relay, the 12 V rail, the light direction, or that the camera looks where the light falls', a_dark: 'Dark picture (mean < 70) — add light or raise camera exposure',
+    a_clipped: 'Blown-out areas (> 3 %) — lower the light, add a diffuser, or aim it away from glare', a_bright: 'Too bright (mean > 200) — lower the light or exposure',
+    a_uneven: 'Uneven light (min/max < 0.6) — move the light or add a diffuser', a_flicker: 'Brightness is unstable (> 3 %) — lock the camera exposure and white balance',
+    a_cast: 'Colour cast (R/G/B differ > 15 %) — use the white/gray card to balance, or change the light’s colour temperature', a_ok: 'Light is within the rough limits — save these numbers to compare after changes',
     log: 'Link log', clear: 'Clear', needConn: 'Connect first',
   },
 }
@@ -106,6 +121,25 @@ export default function Control() {
   }
   const camStop = () => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; setCam(false) }
   useEffect(() => () => { stream.current?.getTracks().forEach((t) => t.stop()) }, [])
+  const [live, setLive] = useState(null); const [lc, setLc] = useState(null); const [lcBusy, setLcBusy] = useState(false)
+  const probe = useCallback(() => {            // small copy of the current frame → statistics
+    const v = vid.current; if (!v || !v.videoWidth) return null
+    const c = document.createElement('canvas'); c.width = 160; c.height = 90
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, 160, 90)
+    return frameStats(g.getImageData(0, 0, 160, 90).data, 160, 90)
+  }, [])
+  useEffect(() => { if (!cam) return undefined; const t = setInterval(() => setLive(probe()), 500); return () => clearInterval(t) }, [cam, probe])
+  const lightCheck = async () => {
+    if (!cam || !on) { setErr(L.lcNeed); return }
+    setLcBusy(true); setLc(null); setErr('')
+    const take = async (n) => { const a = []; for (let i = 0; i < n; i++) { await new Promise((r) => setTimeout(r, 250)); const s = probe(); if (s) a.push(s) } return a }
+    try {
+      await send('ALLOFF'); await new Promise((r) => setTimeout(r, 2000)); const off = await take(8)
+      await send('LED W 255'); await new Promise((r) => setTimeout(r, 3000)); const onS = await take(8)
+      await send('ALLOFF')
+      if (off.length && onS.length) setLc(measureLight(off, onS))
+    } finally { setLcBusy(false) }
+  }
   const grab = () => {
     const v = vid.current; const c = cnv.current; c.width = v.videoWidth; c.height = v.videoHeight
     const g = c.getContext('2d'); g.drawImage(v, 0, 0)
@@ -215,6 +249,18 @@ export default function Control() {
           </div>
           {camErr && <p className="mt-2 text-sm text-red-700 dark:text-red-300">{camErr}</p>}
           <video ref={vid} muted playsInline className={`mt-3 w-full rounded-xl bg-black ${cam ? '' : 'hidden'}`} /><canvas ref={cnv} className="hidden" />
+          {cam && live && <div className="mt-2 text-sm"><div className="flex items-center justify-between"><span className="muted">{L.liveMeter}</span><span className="num">{live.mean.toFixed(0)} / 255 · {L.lcClip} {live.clipped.toFixed(1)} %</span></div>
+            <div className="mt-1 h-2 overflow-hidden rounded-full bg-black/10 dark:bg-white/10"><div className={`h-full ${live.mean < 70 ? 'bg-amber-500' : live.mean > 200 || live.clipped > 3 ? 'bg-red-500' : 'bg-emerald-500'}`} style={{ width: `${Math.min(100, (live.mean / 255) * 100)}%` }} /></div>
+            <div className="muted mt-1 text-xs">{L['h_' + liveHint(live)]}</div></div>}
+          <div className="mt-4 border-t border-black/5 pt-3 dark:border-white/10"><h3 className="mb-2 font-medium">{L.light2}</h3>
+            <button className="btn-primary text-sm disabled:opacity-40" disabled={!cam || !on || lcBusy} onClick={lightCheck}>{lcBusy ? L.lcRunning : L.lcRun}</button>
+            {(!cam || !on) && <p className="muted mt-1 text-xs">{L.lcNeed}</p>}
+            {lc && <div className="mt-3 text-sm"><dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+              <dt className="muted">{L.lcOff} / {L.lcOn}</dt><dd className="num">{lc.rep.meanOff} → {lc.rep.meanOn} ({L.lcDelta} {lc.rep.delta})</dd>
+              <dt className="muted">{L.lcClip}</dt><dd className="num">{lc.rep.clipped} %</dd><dt className="muted">{L.lcUni}</dt><dd className="num">{lc.rep.uniformity}</dd>
+              <dt className="muted">{L.lcFlick}</dt><dd className="num">{lc.rep.flicker} %</dd><dt className="muted">{L.lcCast}</dt><dd className="num">{lc.rep.cast.join(' / ')}</dd></dl>
+              <ul className="mt-2 list-disc pl-5">{lc.advice.map((c) => <li key={c} className={c === 'ok' ? 'text-emerald-700 dark:text-emerald-300' : ''}>{L['a_' + c]}</li>)}</ul>
+              <p className="muted mt-2 text-xs">{L.lcNote}</p></div>}</div>
           <div className="mt-4 border-t border-black/5 pt-3 dark:border-white/10"><h3 className="mb-2 font-medium">{L.dataset}</h3>
             <div className="flex flex-wrap items-center gap-2">
               <input className={`${inp} w-28`} placeholder={L.card} value={card} onChange={(e) => setCard(e.target.value.replace(/[\s,"]/g, ''))} />
