@@ -240,7 +240,7 @@ export default function Control() {
         <section className="card p-5">
           <h2 className="mb-1 text-lg">{L.motor}</h2><p className="muted mb-3 text-xs">{L.power12}</p>
           <label className="text-sm">{L.speed}: <span className="num font-semibold">{duty} %</span>
-            <input type="range" min="20" max="100" value={duty} disabled={!on} onChange={(e) => setDuty(+e.target.value)} onPointerUp={() => send('SPEED ' + duty)} onKeyUp={() => send('SPEED ' + duty)} className="mt-1 w-full" /></label>
+            <input type="range" min="20" max="60" value={duty} disabled={!on} onChange={(e) => setDuty(+e.target.value)} onPointerUp={() => send('SPEED ' + duty)} onKeyUp={() => send('SPEED ' + duty)} className="mt-1 w-full" /></label>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <input type="number" min="1" max="500" value={dist} onChange={(e) => setDist(Math.abs(+e.target.value) || 1)} className={`${inp} num w-24`} /><span className="muted text-sm">{L.mm}</span>{[50, 100, 200].map((v) => <button key={v} className="btn-ghost !px-2 text-xs" onClick={() => setDist(v)}>{v}</button>)}
             <Btn on={on} onClick={() => send('ADV ' + dist)}>{L.fwd}</Btn><Btn on={on} onClick={() => send('ADV -' + dist)}>{L.back}</Btn>
