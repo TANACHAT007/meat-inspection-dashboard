@@ -16,6 +16,7 @@ const TXT = {
     status: 'สถานะ', power: 'ไฟ 12 V', powerOk: 'มี', powerNo: 'ไม่มี (E-stop?)', tray: 'ถาด', trayYes: 'มี', trayNo: 'ว่าง', state: 'สถานะเครื่อง', speed: 'กำลังมอเตอร์',
     light: 'ไฟขาว (รีเลย์ เปิด/ปิด)', on: 'เปิด', off: 'ปิด', allOff: 'ปิดไฟทั้งหมด',
     motor: 'สายพาน', fwd: 'เดินหน้า', back: 'ถอย', mm: 'มม.', stop: 'หยุด', run: 'RUN (ป้อนอัตโนมัติ)', cal: 'สอบเทียบระยะ: สั่งเดิน 100 มม. แล้ววัดระยะจริงใส่ช่องนี้', calBtn: 'ปรับ', calMm: 'ระยะที่วัดได้ (มม.)',
+    jogF: 'หมุนต่อเนื่อง ▶', jogB: '◀ หมุนต่อเนื่อง', jogNote: 'หมุนต่อเนื่องจนกดหยุด (สูงสุด 2 นาที) ถ้าหน้านี้ปิด/ลิงก์ขาดเกิน 6 วินาที บอร์ดหยุดเอง',
     shortMove: 'ระยะสั้นกว่า ~50 มม. มอเตอร์แทบไม่ขยับ (ใช้เวลาเร่งความเร็วราว 0.25 วินาที) ใช้ 100 มม. ขึ้นไปตอนทดสอบ',
     power12: 'ต้องมีไฟ 12 V และปล่อยปุ่ม E-stop ก่อน มอเตอร์ถึงจะหมุน มือห่างลูกกลิ้ง',
     sensors: 'เซนเซอร์', read: 'อ่านเซนเซอร์', temp: 'อุณหภูมิผิว / รอบข้าง', gas: 'MQ-137 (ดิบ)', spectral: 'AS7341 (10 ช่อง)', none: 'ไม่มีข้อมูล',
@@ -44,6 +45,7 @@ const TXT = {
     status: 'Status', power: '12 V rail', powerOk: 'present', powerNo: 'missing (E-stop?)', tray: 'Tray', trayYes: 'present', trayNo: 'empty', state: 'Machine state', speed: 'Motor power',
     light: 'White light (relay on/off)', on: 'On', off: 'Off', allOff: 'All off',
     motor: 'Belt', fwd: 'Forward', back: 'Back', mm: 'mm', stop: 'Stop', run: 'RUN (auto feed)', cal: 'Calibrate: command 100 mm, measure the real distance, enter it here', calBtn: 'Apply', calMm: 'Measured distance (mm)',
+    jogF: 'Run continuously ▶', jogB: '◀ Run continuously', jogNote: 'Turns until you press Stop (max 2 min). If this page closes or the link is silent for 6 s, the board stops by itself.',
     shortMove: 'Moves shorter than ~50 mm barely turn the motor (it needs ~0.25 s to ramp up) — use 100 mm or more when testing',
     power12: 'The motor only turns with 12 V present and the E-stop released. Keep hands off the roller.',
     sensors: 'Sensors', read: 'Read sensors', temp: 'Surface / ambient temp', gas: 'MQ-137 (raw)', spectral: 'AS7341 (10 channels)', none: 'no data',
@@ -237,8 +239,10 @@ export default function Control() {
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <input type="number" min="1" max="500" value={dist} onChange={(e) => setDist(Math.abs(+e.target.value) || 1)} className={`${inp} num w-24`} /><span className="muted text-sm">{L.mm}</span>{[50, 100, 200].map((v) => <button key={v} className="btn-ghost !px-2 text-xs" onClick={() => setDist(v)}>{v}</button>)}
             <Btn on={on} onClick={() => send('ADV ' + dist)}>{L.fwd}</Btn><Btn on={on} onClick={() => send('ADV -' + dist)}>{L.back}</Btn>
+            <Btn on={on} onClick={() => send('JOG -1')}>{L.jogB}</Btn><Btn on={on} onClick={() => send('JOG 1')}>{L.jogF}</Btn>
             <button className="btn-primary !bg-red-600 text-sm disabled:opacity-40" disabled={!on} onClick={() => send('STOP')}>{L.stop}</button><Btn on={on} onClick={() => send('RUN')}>{L.run}</Btn>
           </div>
+          <p className="muted mt-2 text-xs">{L.jogNote}</p>
           {dist < 50 && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">{L.shortMove}</p>}
           <p className="muted mt-4 text-xs">{L.cal}</p>
           <div className="mt-1 flex gap-2"><input type="number" placeholder={L.calMm} value={calMm} onChange={(e) => setCalMm(e.target.value)} className={`${inp} num w-44`} /><Btn on={on} onClick={() => calMm && send('CAL ' + calMm)}>{L.calBtn}</Btn></div>
