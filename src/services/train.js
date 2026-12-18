@@ -54,6 +54,12 @@ export function predict(model, r) {
   const p = softmax(model.W.map((w) => w[d] + w.slice(0, d).reduce((s, wi, i) => s + wi * x[i], 0)))
   return p.indexOf(Math.max(...p))
 }
+export function proba(model, r) {                  // class probabilities [low, medium, high]; the threshold model is certain by construction
+  if (!model) return null
+  if (model.kind === 'edges') { const k = predict(model, r); return [0, 1, 2].map((i) => (i === k ? 1 : 0)) }
+  const x = model.feats.map((f, i) => ((r[f] ?? 0) - model.mu[i]) / model.sd[i]); const d = x.length
+  return softmax(model.W.map((w) => w[d] + w.slice(0, d).reduce((s, wi, i) => s + wi * x[i], 0)))
+}
 export function evaluate(model, rows) {
   const m = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
   for (const r of rows) m[r.y][predict(model, r)]++

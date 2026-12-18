@@ -2,7 +2,7 @@ export const translations = {
   th: {
     appName: 'Meat Inspection', tagline: 'สถานีตรวจคุณภาพเนื้อวัว', language: 'ภาษา', theme: 'โหมดมืด/สว่าง',
     nav_dashboard: 'แดชบอร์ด', nav_lots: 'ล็อต', nav_3d: '3 มิติ', nav_validate: 'ตรวจสอบ', nav_machine: 'เครื่อง',
-    nav_sim: 'จำลอง', nav_train: 'เทรน', nav_control: 'ควบคุม',
+    nav_sim: 'จำลอง', nav_train: 'เทรน', nav_control: 'ควบคุม', nav_inspect: 'ตรวจเนื้อ',
     sim_title: 'จำลองเครื่องจริง', sim_sub: 'สายพานหยุด-ถ่าย → ตรวจเซนเซอร์ → ออกถาด ตามขั้นตอนเดียวกับเฟิร์มแวร์ ปรับคุณภาพเนื้อ สัญญาณรบกวน และเนื้อเสียได้',
     sim_note: 'ทั้งหมดเป็นการจำลองในเบราว์เซอร์ ค่าของแพ็กเป็นตัวเลขสมมติ และสัญญาณรบกวนเป็นข้อสมมติ ไม่ใช่ผลวัดจริง',
     sim_start: 'เริ่ม', sim_pause: 'พัก', sim_release: 'ปลด E-STOP', sim_phase: 'สถานะ', sim_speed: 'ความเร็ว', sim_mix: 'เนื้อ', sim_noise: 'สัญญาณรบกวน', sim_spoil: 'เนื้อเสีย', sim_capture: 'ถ่ายภาพ',
@@ -42,7 +42,7 @@ export const translations = {
   en: {
     appName: 'Meat Inspection', tagline: 'Beef quality inspection station', language: 'Language', theme: 'Theme',
     nav_dashboard: 'Dashboard', nav_lots: 'Lots', nav_3d: '3D', nav_validate: 'Validate', nav_machine: 'Machine',
-    nav_sim: 'Simulate', nav_train: 'Train', nav_control: 'Control',
+    nav_sim: 'Simulate', nav_train: 'Train', nav_control: 'Control', nav_inspect: 'Inspect',
     sim_title: 'Machine simulation', sim_sub: 'Stop-and-capture belt → sensor stage → tray, following the same state machine as the firmware. Adjust meat quality, sensor noise and spoilage.',
     sim_note: 'Everything runs in the browser. Pack values are invented and the sensor noise is an assumption — not measurements.',
     sim_start: 'Start', sim_pause: 'Pause', sim_release: 'Release E-STOP', sim_phase: 'State', sim_speed: 'Speed', sim_mix: 'Meat', sim_noise: 'Sensor noise', sim_spoil: 'Spoiled', sim_capture: 'Capturing',

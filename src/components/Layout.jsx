@@ -14,7 +14,7 @@ const ICONS = {
 }
 const NAV = [
   { to: '/', key: 'nav_dashboard', icon: 'dash', end: true }, { to: '/lots', key: 'nav_lots', icon: 'lots' }, { to: '/3d', key: 'nav_3d', icon: 'cube' },
-  { to: '/simulate', key: 'nav_sim', icon: 'play' }, { to: '/train', key: 'nav_train', icon: 'brain' }, { to: '/validate', key: 'nav_validate', icon: 'check' }, { to: '/control', key: 'nav_control', icon: 'ctl' }, { to: '/machine', key: 'nav_machine', icon: 'machine' },
+  { to: '/simulate', key: 'nav_sim', icon: 'play' }, { to: '/train', key: 'nav_train', icon: 'brain' }, { to: '/validate', key: 'nav_validate', icon: 'check' }, { to: '/inspect', key: 'nav_inspect', icon: 'check' }, { to: '/control', key: 'nav_control', icon: 'ctl' }, { to: '/machine', key: 'nav_machine', icon: 'machine' },
 ]
 export function Logo({ size = 36 }) { return <img src={import.meta.env.BASE_URL + 'favicon.svg'} width={size} height={size} alt="" className="rounded-xl" /> }
 function Controls() {
