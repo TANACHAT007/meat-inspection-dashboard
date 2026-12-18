@@ -22,7 +22,7 @@ const TXT = {
     demo: 'ทดลอง (ไม่ต้องมีบอร์ด)', demoNote: 'โหมดทดลอง: บอร์ดจำลองอยู่ในหน้านี้ ปุ่มต่างๆ ตอบสนองจริงเพื่อลองใช้งาน แต่ไม่ได้สั่งไฟหรือมอเตอร์จริง ใช้ฝึกก่อนต่ออุปกรณ์ได้',
     adv: 'เดินตามระยะ / สอบเทียบ (ขั้นสูง)',
     reconnecting: 'ลิงก์หลุด — กำลังต่อใหม่อัตโนมัติ…',
-    camPick: 'เลือกกล้อง', camZoom: 'ซูม', camZoomMin: 'ซูมออกสุด', camFull: 'เต็มมุมกล้อง (4:3, เห็นกว้างกว่า)', camNoZoom: 'กล้องตัวนี้ไม่มีซูมให้ควบคุม — ลองติ๊ก "เต็มมุมกล้อง" หรือขยับกล้องให้ห่างขึ้น',
+    camPick: 'เลือกกล้อง', camZoom: 'ซูม', camZoomMin: 'ซูมออกสุด', camFull: 'เต็มมุมกล้อง (4:3, เห็นกว้างกว่า)', camDig: 'กล้องตัวนี้ไม่มีซูมในตัว — แถบนี้ซูมเข้าดูภาพในหน้าเว็บ (ไม่กระทบภาพที่เก็บ) ถ้าอยากเห็นกว้างขึ้นให้ติ๊ก "เต็มมุมกล้อง" หรือขยับกล้องให้ห่างขึ้น',
     quick: 'ปุ่มด่วน', needConnect: 'ยังไม่ได้เชื่อมต่อ — กดปุ่ม "เชื่อมต่อ" ด้านบนก่อน แล้วปุ่มด้านล่างจึงจะใช้ได้', noPowerWarn: 'สั่งแล้ว แต่ยังไม่เห็นไฟ 12 V ที่บอร์ด — รีเลย์/หลอดไฟอาจไม่ติดถ้าซัพพลายปิดอยู่', beltTurn: 'สายพาน', stopBig: 'หยุดทันที',
     shortMove: 'ระยะสั้นกว่า ~50 มม. มอเตอร์แทบไม่ขยับ (ใช้เวลาเร่งความเร็วราว 0.25 วินาที) ใช้ 100 มม. ขึ้นไปตอนทดสอบ',
     power12: 'ต้องมีไฟ 12 V และปล่อยปุ่ม E-stop ก่อน มอเตอร์ถึงจะหมุน มือห่างลูกกลิ้ง',
@@ -57,7 +57,7 @@ const TXT = {
     demo: 'Demo (no board)', demoNote: 'Demo mode: a pretend board lives in this page. Buttons respond so you can practise, but no real light or motor is driven.',
     adv: 'Move by distance / calibrate (advanced)',
     reconnecting: 'Link lost — reconnecting automatically…',
-    camPick: 'Choose camera', camZoom: 'Zoom', camZoomMin: 'Widest', camFull: 'Full sensor view (4:3, wider)', camNoZoom: 'This camera has no zoom control — try "Full sensor view" or move the camera back',
+    camPick: 'Choose camera', camZoom: 'Zoom', camZoomMin: 'Widest', camFull: 'Full sensor view (4:3, wider)', camDig: 'This camera has no built-in zoom — the bar zooms the on-screen view only (saved images are not affected). For a wider view tick "Full sensor view" or move the camera back',
     quick: 'Quick controls', needConnect: 'Not connected — press “Connect” above first, then these buttons work.', noPowerWarn: 'Command sent, but the board sees no 12 V — the relay/light will not turn on while the supply is off.', beltTurn: 'Belt', stopBig: 'Stop now',
     shortMove: 'Moves shorter than ~50 mm barely turn the motor (it needs ~0.25 s to ramp up) — use 100 mm or more when testing',
     power12: 'The motor only turns with 12 V present and the E-stop released. Keep hands off the roller.',
@@ -148,9 +148,9 @@ export default function Control() {
   const vid = useRef(null); const cnv = useRef(null); const stream = useRef(null)
   const [cam, setCam] = useState(false); const [shots, setShots] = useState([]); const [camErr, setCamErr] = useState('')
   const [camDevs, setCamDevs] = useState([]); const [camId, setCamId] = useState(() => { try { return localStorage.getItem('mq_cam') || '' } catch { return '' } })
-  const [camFull, setCamFull] = useState(() => { try { return localStorage.getItem('mq_cam43') === '1' } catch { return false } }); const [camZoom, setCamZoom] = useState(null)
+  const [camFull, setCamFull] = useState(() => { try { return localStorage.getItem('mq_cam43') === '1' } catch { return false } }); const [camZoom, setCamZoom] = useState(null); const [dz, setDz] = useState(1)
   const openCam = (id, full) => navigator.mediaDevices.getUserMedia({ video: { ...(id ? { deviceId: { exact: id } } : {}), width: { ideal: 1280 }, height: { ideal: full ? 960 : 720 } } })     // 4:3 shows the whole sensor; 16:9 crops the top and bottom on most webcams
-  const camStop = () => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; setCam(false); setCamZoom(null) }
+  const camStop = () => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; setCam(false); setCamZoom(null); setDz(1) }
   const camStart = async (wanted, full = camFull) => {
     setCamErr(''); camStop()
     try {
@@ -331,9 +331,9 @@ export default function Control() {
           <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={camFull} onChange={(e) => { const v = e.target.checked; setCamFull(v); try { localStorage.setItem('mq_cam43', v ? '1' : '0') } catch { /* ignore */ } if (cam) camStart(camId, v) }} />{L.camFull}</label>
           {cam && (camZoom
             ? <div className="mt-2 flex items-center gap-3 text-sm"><span className="muted">{L.camZoom}</span><input type="range" className="flex-1" min={camZoom.min} max={camZoom.max} step={camZoom.step} value={camZoom.val} onChange={(e) => { const z = Number(e.target.value); setCamZoom((c) => ({ ...c, val: z })); stream.current?.getVideoTracks()[0]?.applyConstraints({ advanced: [{ zoom: z }] }).catch(() => {}) }} aria-label={L.camZoom} /><button className="btn-ghost text-xs" onClick={() => { const z = camZoom.min; setCamZoom((c) => ({ ...c, val: z })); stream.current?.getVideoTracks()[0]?.applyConstraints({ advanced: [{ zoom: z }] }).catch(() => {}) }}>{L.camZoomMin}</button></div>
-            : <p className="muted mt-2 text-xs">{L.camNoZoom}</p>)}
+            : <div className="mt-2 text-sm"><div className="flex items-center gap-3"><span className="muted">{L.camZoom}</span><span className="text-xs">1×</span><input type="range" className="flex-1" min={1} max={4} step={0.1} value={dz} onChange={(e) => setDz(Number(e.target.value))} aria-label={L.camZoom} /><span className="text-xs">4×</span><span className="num w-10 text-right">{dz.toFixed(1)}×</span><button className="btn-ghost text-xs" onClick={() => setDz(1)}>1×</button></div><p className="muted mt-1 text-xs">{L.camDig}</p></div>)}
           {camErr && <p className="mt-2 text-sm text-red-700 dark:text-red-300">{camErr}</p>}
-          <video ref={vid} muted playsInline className={`mt-3 w-full rounded-xl bg-black ${cam ? '' : 'hidden'}`} /><canvas ref={cnv} className="hidden" />
+          <div className={`mt-3 overflow-hidden rounded-xl bg-black ${cam ? '' : 'hidden'}`}><video ref={vid} muted playsInline className="w-full" style={{ transform: `scale(${camZoom ? 1 : dz})`, transformOrigin: 'center' }} /></div><canvas ref={cnv} className="hidden" />
           {cam && live && <div className="mt-2 text-sm"><div className="flex items-center justify-between"><span className="muted">{L.liveMeter}</span><span className="num">{live.mean.toFixed(0)} / 255 · {L.lcClip} {live.clipped.toFixed(1)} %</span></div>
             <div className="mt-1 h-2 overflow-hidden rounded-full bg-black/10 dark:bg-white/10"><div className={`h-full ${live.mean < 70 ? 'bg-amber-500' : live.mean > 200 || live.clipped > 3 ? 'bg-red-500' : 'bg-emerald-500'}`} style={{ width: `${Math.min(100, (live.mean / 255) * 100)}%` }} /></div>
             <div className="muted mt-1 text-xs">{L['h_' + liveHint(live)]}</div></div>}
