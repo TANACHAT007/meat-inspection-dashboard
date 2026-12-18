@@ -14,7 +14,7 @@ const TXT = {
     teach: '1) สอนเกรดด้วยเนื้อจริง', teachHint: 'วางเนื้อ/การ์ดใต้กล้อง ดูแล้วกดเกรดที่คุณเห็นว่าใช่ ยิ่งเก็บหลากหลาย แสงเหมือนตอนใช้งานจริง ยิ่งดี',
     add: 'เก็บเป็น', samples: 'ตัวอย่างที่เก็บ', none: 'ยังไม่มีตัวอย่าง', del: 'ลบ', clearAll: 'ล้างตัวอย่างทั้งหมด', clearSure: 'กดอีกครั้งเพื่อยืนยัน',
     train: '2) เทรนโมเดล', trainBtn: 'เทรนจากตัวอย่างที่เก็บ', need: 'ต้องมีอย่างน้อย 3 ตัวอย่างต่อเกรด (ตอนนี้', trainAcc: 'ความแม่นบนชุดทดสอบ', thr: 'เกณฑ์ลายมัน %', lr: 'โมเดลสี + ลายมัน', use: 'ใช้โมเดลนี้', inUse: 'กำลังใช้', resetModel: 'กลับไปใช้กฎ',
-    warn: 'ป้ายเกรดมาจากการประเมินด้วยตาของคุณ ไม่ใช่ผู้เชี่ยวชาญ และชุดตัวอย่างเล็ก ผลนี้ใช้เปรียบเทียบ/สาธิตได้ แต่ยังไม่ใช่การรับรองความแม่นยำ', trained: 'เทรนเมื่อ', n: 'ตัวอย่าง',
+    warn: 'ป้ายเกรดมาจากการประเมินด้วยตาของคุณ ไม่ใช่ผู้เชี่ยวชาญ และชุดตัวอย่างเล็ก ผลนี้ใช้เปรียบเทียบ/สาธิตได้ แต่ยังไม่ใช่การรับรองความแม่นยำ', trained: 'เทรนเมื่อ', n: 'ตัวอย่าง', needLr: 'โมเดลสี + ลายมันจะปรากฏเมื่อมีตัวอย่างรวมตั้งแต่ ~15 ใบขึ้นไป (มีน้อยกว่านั้นใช้ได้แค่เกณฑ์ลายมัน %)',
   },
   en: {
     title: 'Inspect meat with the camera', sub: 'Show real meat to the camera → teach the grades → inspect live. Everything runs in the browser; no board needed.',
@@ -24,7 +24,7 @@ const TXT = {
     teach: '1) Teach the grades with real meat', teachHint: 'Put meat / a card under the camera, look, and press the grade you judge it to be. More variety, with the same light as in use, is better.',
     add: 'Save as', samples: 'Saved samples', none: 'No samples yet', del: 'Delete', clearAll: 'Clear all samples', clearSure: 'Press again to confirm',
     train: '2) Train the model', trainBtn: 'Train from saved samples', need: 'Need at least 3 samples per grade (now', trainAcc: 'Accuracy on the test set', thr: 'Marbling threshold %', lr: 'Colour + marbling model', use: 'Use this model', inUse: 'In use', resetModel: 'Back to the rule',
-    warn: 'Grade labels are your own visual judgement, not an expert\'s, and the sample set is small. Good for comparison and demos, not a validated accuracy.', trained: 'Trained', n: 'samples',
+    warn: 'Grade labels are your own visual judgement, not an expert\'s, and the sample set is small. Good for comparison and demos, not a validated accuracy.', trained: 'Trained', n: 'samples', needLr: 'The colour + marbling model appears with about 15 or more samples in total (fewer: only the marbling threshold)',
   },
 }
 const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d } catch { return d } }
@@ -140,6 +140,7 @@ export default function Inspect() {
                   <div className="num mt-1">{L.trainAcc}: <b>{fmt(r.test.acc * 100, 1)}%</b> <span className="muted">({res.test} {L.n})</span></div>
                   <button className="btn-ghost mt-2 text-xs" onClick={() => use(r.model, r.test.acc)}>{model && model.kind === r.model.kind ? L.inUse : L.use}</button></div>) })}
             </div>)}
+            {res && !lrOk && <p className="muted mt-2 text-xs">{L.needLr}</p>}
             {model && <button className="btn-ghost mt-3 text-xs" onClick={resetModel}>{L.resetModel}</button>}
             <p className="muted mt-3 text-xs">{L.warn}</p>
           </section>
