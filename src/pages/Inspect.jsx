@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../contexts/I18nContext'
 import { GRADES } from '../config'
 import { frameFeatures } from '../services/frame'
+import { features as rfFeatures, frameData, predict as rfPredict } from '../services/rf'
 import { preferCamera } from '../services/camera'
 import { loadModel, proba, saveModel, trainAll } from '../services/train'
 
@@ -9,7 +10,7 @@ const TXT = {
   th: {
     title: 'ตรวจเนื้อด้วยกล้อง', sub: 'ถ่ายเนื้อจริงจากกล้อง → สอนเกรด → ตรวจสดทันที ทั้งหมดทำในเบราว์เซอร์ ไม่ต้องใช้บอร์ด',
     camStart: 'เปิดกล้อง', camStop: 'ปิดกล้อง', camErr: 'เปิดกล้องไม่ได้ — อนุญาตกล้องในเบราว์เซอร์ และปิดโปรแกรมอื่นที่ใช้กล้องอยู่', noCam: 'เปิดกล้องก่อน แล้วจะเห็นผลตรวจสดตรงนี้',
-    live: 'ผลตรวจสด', rule: 'ตามกฎ (ลายมัน %)', ml: 'โมเดลที่เทรนเอง', conf: 'ความมั่นใจ', mb: 'ลายมัน', glare: 'แสงสะท้อน', roi: 'กรอบสีเขียว = ส่วนที่ใช้วิเคราะห์ (ตรงกลางภาพ 70%)',
+    live: 'ผลตรวจสด', rule: 'ตามกฎ (ลายมัน %)', ml: 'โมเดลที่เทรนเอง', srcLbl: 'ตัวตัดสินเกรด', srcRule: 'กฎ', srcOwn: 'โมเดลที่คุณสอน', srcRf: 'RandomForest', rfNote: 'RandomForest เทรนจากภาพเนื้อ 14 ภาพ (ป้ายจากสายตา ไม่ใช่ผู้เชี่ยวชาญ) ใช้ลักษณะสี+ผิว 16 ค่าเหมือนโปรแกรมฝั่งคอม — ใช้เทียบ/สาธิต ไม่ใช่ผลรับรอง', rfLoading: 'กำลังโหลดโมเดล…', noOwn: 'ยังไม่มีโมเดลที่คุณสอน (เก็บตัวอย่าง แล้วเทรนด้านล่าง)', conf: 'ความมั่นใจ', mb: 'ลายมัน', glare: 'แสงสะท้อน', roi: 'กรอบสีเขียว = ส่วนที่ใช้วิเคราะห์ (ตรงกลางภาพ 70%)',
     logIt: 'บันทึกผลชิ้นนี้', logN: 'บันทึกแล้ว', csv: 'ส่งออก CSV', clearLog: 'ล้างบันทึก',
     teach: '1) สอนเกรดด้วยเนื้อจริง', teachHint: 'วางเนื้อ/การ์ดใต้กล้อง ดูแล้วกดเกรดที่คุณเห็นว่าใช่ ยิ่งเก็บหลากหลาย แสงเหมือนตอนใช้งานจริง ยิ่งดี',
     add: 'เก็บเป็น', samples: 'ตัวอย่างที่เก็บ', none: 'ยังไม่มีตัวอย่าง', del: 'ลบ', clearAll: 'ล้างตัวอย่างทั้งหมด', clearSure: 'กดอีกครั้งเพื่อยืนยัน',
@@ -19,7 +20,7 @@ const TXT = {
   en: {
     title: 'Inspect meat with the camera', sub: 'Show real meat to the camera → teach the grades → inspect live. Everything runs in the browser; no board needed.',
     camStart: 'Start camera', camStop: 'Stop camera', camErr: 'Cannot open the camera — allow it in the browser and close other apps using it', noCam: 'Start the camera to see the live result here',
-    live: 'Live result', rule: 'Rule (marbling %)', ml: 'Your trained model', conf: 'Confidence', mb: 'Marbling', glare: 'Glare', roi: 'Green frame = analysed area (centre 70 %)',
+    live: 'Live result', rule: 'Rule (marbling %)', ml: 'Your trained model', srcLbl: 'Grader', srcRule: 'Rule', srcOwn: 'Your model', srcRf: 'RandomForest', rfNote: 'RandomForest trained on 14 meat photos (labels judged by eye, not expert grading) using the same 16 colour+texture features as the PC program — for comparison/demo, not a certified result', rfLoading: 'Loading model…', noOwn: 'No model of yours yet (collect samples, then train below)', conf: 'Confidence', mb: 'Marbling', glare: 'Glare', roi: 'Green frame = analysed area (centre 70 %)',
     logIt: 'Log this piece', logN: 'logged', csv: 'Export CSV', clearLog: 'Clear log',
     teach: '1) Teach the grades with real meat', teachHint: 'Put meat / a card under the camera, look, and press the grade you judge it to be. More variety, with the same light as in use, is better.',
     add: 'Save as', samples: 'Saved samples', none: 'No samples yet', del: 'Delete', clearAll: 'Clear all samples', clearSure: 'Press again to confirm',
@@ -40,6 +41,7 @@ export default function Inspect() {
   const [cam, setCam] = useState(false); const [camErr, setCamErr] = useState(false)
   const [feat, setFeat] = useState(null)
   const [samples, setSamples] = useState(() => lsGet(SK, [])); const [log, setLog] = useState(() => lsGet(LK, []))
+  const [src, setSrc] = useState(() => lsGet('mq_gradesrc', 'rule')); const [rf, setRf] = useState(null); const rfRef = useRef(null); const cnv2 = useRef(null)
   const [model, setModel] = useState(loadModel); const [res, setRes] = useState(null); const [sure, setSure] = useState(false)
   const name = (k) => t('grade_' + GRADES[k].key)
 
@@ -55,26 +57,32 @@ export default function Inspect() {
     } catch { setCamErr(true) }
   }
   useEffect(() => () => { stream.current?.getTracks().forEach((x) => x.stop()) }, [])
+  useEffect(() => { if (src === 'rf' && !rf) import('../assets/rf_model.json').then((m) => { rfRef.current = m.default; setRf(m.default) }).catch(() => setSrc('rule')) }, [src, rf])
+  const pick = (v) => { setSrc(v); lsSet('mq_gradesrc', v) }
 
   const grab = () => {                                   // current frame -> features (+ a small thumbnail)
     const v = vid.current; if (!v || !v.videoWidth) return null
     const c = cnv.current; c.width = 160; c.height = 120
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, 160, 120)
     const f = frameFeatures(g.getImageData(0, 0, 160, 120).data, 160, 120); if (!f) return null
-    return { f, thumb: () => { const t2 = document.createElement('canvas'); t2.width = 64; t2.height = 48; t2.getContext('2d').drawImage(c, 0, 0, 64, 48); return t2.toDataURL('image/jpeg', 0.6) } }
+    let rfp = null
+    const rfm = rfRef.current
+    if (rfm) { const c2 = cnv2.current; c2.width = 160; c2.height = 120; const g2 = c2.getContext('2d', { willReadFrequently: true }); const p = rfPredict(rfm, rfFeatures(frameData(g2, v, v.videoWidth, v.videoHeight))); rfp = GRADES.map((gr) => p[gr.key] ?? 0) }
+    return { f, rfp, thumb: () => { const t2 = document.createElement('canvas'); t2.width = 64; t2.height = 48; t2.getContext('2d').drawImage(c, 0, 0, 64, 48); return t2.toDataURL('image/jpeg', 0.6) } }
   }
   useEffect(() => {
     if (!cam) return undefined
     const id = setInterval(() => {
       const r = grab(); if (!r) return
       const p = sm.current; const f = r.f
-      const s = p ? { mb: p.mb * 0.5 + f.mb * 0.5, L: p.L * 0.5 + f.L * 0.5, a: p.a * 0.5 + f.a * 0.5, b: p.b * 0.5 + f.b * 0.5, glare: f.glare } : f
+      const rfp = r.rfp ? (p?.rfp ? r.rfp.map((v, i) => p.rfp[i] * 0.5 + v * 0.5) : r.rfp) : null
+      const s = p ? { rfp, mb: p.mb * 0.5 + f.mb * 0.5, L: p.L * 0.5 + f.L * 0.5, a: p.a * 0.5 + f.a * 0.5, b: p.b * 0.5 + f.b * 0.5, glare: f.glare } : { ...f, rfp }
       sm.current = s; setFeat(s)
     }, 500)
     return () => clearInterval(id)
   }, [cam])
 
-  const pr = useMemo(() => (feat ? (model ? proba(model, feat) : oneHot(ruleK(feat.mb))) : null), [feat, model])
+  const pr = useMemo(() => (feat ? (src === 'own' && model ? proba(model, feat) : src === 'rf' && feat.rfp ? feat.rfp : oneHot(ruleK(feat.mb))) : null), [feat, model, src])
   const k = pr ? pr.indexOf(Math.max(...pr)) : -1
   const addSample = (y) => { const r = grab(); if (!r) return; const next = [...samples, { id: now(), y, ...r.f, thumb: r.thumb() }].slice(-300); setSamples(next); lsSet(SK, next); setRes(null) }
   const delSample = (id) => { const next = samples.filter((x) => x.id !== id); setSamples(next); lsSet(SK, next); setRes(null) }
@@ -106,10 +114,13 @@ export default function Inspect() {
             <video ref={vid} muted playsInline className="w-full" />
             <div className="pointer-events-none absolute rounded border-2 border-emerald-400/80" style={{ left: '15%', right: '15%', top: '15%', bottom: '15%' }} />
           </div>
-          <canvas ref={cnv} className="hidden" />
+          <canvas ref={cnv} className="hidden" /><canvas ref={cnv2} className="hidden" />
           {cam && <p className="muted mt-1 text-xs">{L.roi}</p>}
           <div className="mt-3 rounded-xl border border-black/5 p-4 dark:border-white/10">
-            <div className="muted text-xs">{L.live}</div>
+            <div className="flex flex-wrap items-center gap-2"><span className="muted text-xs">{L.live} · {L.srcLbl}</span>
+              {[['rule', L.srcRule], ['own', L.srcOwn], ['rf', L.srcRf]].map(([v, lb]) => <button key={v} onClick={() => pick(v)} className={`rounded-full border px-3 py-1 text-xs ${src === v ? 'border-emerald-500 bg-emerald-500/15 font-semibold' : 'border-black/10 dark:border-white/15'}`}>{lb}</button>)}</div>
+            {src === 'rf' && <p className="muted mt-1 text-xs">{rf ? L.rfNote : L.rfLoading}</p>}
+            {src === 'own' && !model && <p className="muted mt-1 text-xs">{L.noOwn}</p>}
             {feat && pr ? (<>
               <div className="mt-1 flex items-baseline gap-3"><span className="text-3xl font-semibold" style={{ color: GRADES[k].color }}>{name(k)}</span><span className="num muted text-sm">{L.conf} {fmt(pr[k] * 100, 0)}%</span></div>
               <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">{pr.map((p, i) => <div key={i} style={{ width: `${p * 100}%`, background: GRADES[i].color }} />)}</div>
