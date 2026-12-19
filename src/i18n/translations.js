@@ -36,7 +36,7 @@ export const translations = {
     model_title: 'โมเดล 3 มิติของสถานี', model_sub: 'ลากเพื่อหมุน ติ๊กซ่อน/แสดง และมองทะลุอุโมงค์ได้', xray_tunnel: 'โปร่งใส: อุโมงค์', xray_ctrl: 'โปร่งใส: กล่องควบคุม', xray_all: 'X-ray ทั้งหมด', loading: 'กำลังโหลด',
     machine_title: 'เกี่ยวกับสถานี', machine_sub: 'ข้อมูลจากแบบ CAD ยังไม่ได้ประกอบและทดสอบจริง', specs: 'ข้อมูลจำเพาะ',
     spec_size: 'ขนาดโครง', spec_belt: 'สายพาน', spec_capacity: 'อัตราตรวจ', spec_vision: 'การถ่ายภาพ', spec_vision_v: 'เว็บแคม USB 720p ในอุโมงค์ปิดแสง แผ่นอ้างอิงขาว/เทา 18%',
-    spec_sense: 'เซนเซอร์เสริม', spec_sense_v: 'AS7341, MLX90614, MQ-137 (ชุด Plus)', spec_ctrl: 'ควบคุม', spec_ctrl_v: 'ESP32 + BTS7960 (IBT-2) + มอเตอร์ DC เอนโค้ดเดอร์',
+    spec_sense: 'เซนเซอร์เสริม', spec_sense_v: 'AS7341, MLX90614, MQ-137 (ชุด Plus)', spec_ctrl: 'ควบคุม', spec_ctrl_v: 'ESP32 + Cytron MD10C + มอเตอร์ DC (ไม่มีเอนโค้ดเดอร์)',
     present_site: 'เว็บนำเสนอโครงงาน', limits_t: 'ข้อจำกัด', limits: 'ยังไม่ได้ทดสอบกับของจริง ความแม่นยำการจัดเกรดยังไม่ได้ validate (USER_UNVALIDATED) เป็นเครื่องคัดกรอง ไม่ใช่การรับรองความปลอดภัยอาหาร',
   },
   en: {
@@ -76,7 +76,7 @@ export const translations = {
     model_title: '3D model of the station', model_sub: 'Drag to rotate, toggle parts, see through the tunnel', xray_tunnel: 'See-through: tunnel', xray_ctrl: 'See-through: control boxes', xray_all: 'X-ray all', loading: 'Loading',
     machine_title: 'About the station', machine_sub: 'From the CAD design — not yet built or tested', specs: 'Specifications',
     spec_size: 'Frame', spec_belt: 'Belt', spec_capacity: 'Throughput', spec_vision: 'Imaging', spec_vision_v: 'USB 720p webcam in a light-tight tunnel, white / 18 % grey reference',
-    spec_sense: 'Extra sensors', spec_sense_v: 'AS7341, MLX90614, MQ-137 (Plus tier)', spec_ctrl: 'Control', spec_ctrl_v: 'ESP32 + BTS7960 (IBT-2) + DC gearmotor with encoder',
+    spec_sense: 'Extra sensors', spec_sense_v: 'AS7341, MLX90614, MQ-137 (Plus tier)', spec_ctrl: 'Control', spec_ctrl_v: 'ESP32 + Cytron MD10C + DC gearmotor (no encoder)',
     present_site: 'Project presentation site', limits_t: 'Limitations', limits: 'Not yet tested on hardware. Grading accuracy is NOT validated (USER_UNVALIDATED). A screening tool, not a food-safety certificate.',
   },
 }
